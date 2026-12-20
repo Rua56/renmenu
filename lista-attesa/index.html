@@ -98,7 +98,7 @@
     <p class="hero__lead">Chi trova la fila inquadra il QR sulla porta, si mette in coda dal telefono e riceve un WhatsApp quando tocca a lui. Niente app da scaricare, niente assembramento all'ingresso, niente clienti persi perché “venti minuti” sembravano troppi.</p>
     <div class="hero__cta">
       <a class="btn btn--primary" href="https://tocca-a-te.vercel.app/nuovo">Prova gratis 14 giorni</a>
-      <a class="btn btn--ghost" href="https://wa.me/393515924327?text=Ciao%20Riccardo%2C%20vorrei%20provare%20la%20lista%20d%27attesa%20Tocca%20a%20te%20per%20il%20mio%20locale%3A%20%5Bnome%20locale%5D">Chiedi una demo su WhatsApp</a>
+      <a class="btn btn--ghost" href="https://wa.me/393515924327?text=Ciao%20Riccardo%2C%20vorrei%20provare%20la%20lista%20d%27attesa%20Tocca%20a%20te%20per%20il%20mio%20locale%3A%20%5Bnome%20locale%5D" data-goatcounter-click="lista-attesa-whatsapp">Chiedi una demo su WhatsApp</a>
     </div>
     <p class="hero__note">14 giorni gratis, senza carta. Poi 29 € al mese, senza commissioni a coperto e senza vincolo: disdici quando vuoi.</p>
     <p class="hero__note">Hai già Tocca a te? <a class="text-link" href="https://tocca-a-te.vercel.app" target="_blank" rel="noopener">Apri l'app ↗</a></p>
@@ -192,7 +192,7 @@
           <li>Avvisi WhatsApp automatici dal nostro numero — in arrivo</li>
           <li>SMS di riserva per chi non ha WhatsApp — in arrivo</li>
         </ul>
-        <p style="margin-top:var(--space-6)"><a class="btn btn--ghost" href="https://wa.me/393515924327?text=Ciao%20Riccardo%2C%20vorrei%20provare%20la%20lista%20d%27attesa%20Tocca%20a%20te%20per%20il%20mio%20locale%3A%20%5Bnome%20locale%5D">Avvisami quando è pronto</a></p>
+        <p style="margin-top:var(--space-6)"><a class="btn btn--ghost" href="https://wa.me/393515924327?text=Ciao%20Riccardo%2C%20vorrei%20provare%20la%20lista%20d%27attesa%20Tocca%20a%20te%20per%20il%20mio%20locale%3A%20%5Bnome%20locale%5D" data-goatcounter-click="lista-attesa-whatsapp">Avvisami quando è pronto</a></p>
       </div>
     </div>
     <p class="sub">Hai anche recensioni da rispondere e un menù da tenere aggiornato? La lista d'attesa è inclusa in <a href="https://renmenu.com/locale-pieno/"><strong>Locale Pieno</strong></a>: recensioni Google, menù QR e lista d'attesa in un solo canone da 89 €/mese IVA inclusa, pilota 49 € e campione gratuito.</p>
@@ -218,7 +218,7 @@
       <p>Prova Tocca a te gratis per 14 giorni nel tuo locale, oppure scrivici e te lo mostriamo in dieci minuti sul tuo telefono.</p>
       <div class="row">
         <a class="btn btn--light" href="https://tocca-a-te.vercel.app/nuovo">Prova gratis 14 giorni</a>
-        <a class="btn btn--outline" href="https://wa.me/393515924327?text=Ciao%20Riccardo%2C%20vorrei%20provare%20la%20lista%20d%27attesa%20Tocca%20a%20te%20per%20il%20mio%20locale%3A%20%5Bnome%20locale%5D">Demo su WhatsApp</a>
+        <a class="btn btn--outline" href="https://wa.me/393515924327?text=Ciao%20Riccardo%2C%20vorrei%20provare%20la%20lista%20d%27attesa%20Tocca%20a%20te%20per%20il%20mio%20locale%3A%20%5Bnome%20locale%5D" data-goatcounter-click="lista-attesa-whatsapp">Demo su WhatsApp</a>
       </div>
       <p class="micro">Oppure scrivici a <a data-mail data-mail-subject="Lista d'attesa per il mio locale" href="mailto:menu@renmenu.com?subject=Lista%20d%27attesa%20per%20il%20mio%20locale">menu@renmenu.com</a> · Riccardo Iuran, Gorizia</p>
     </div>
@@ -234,6 +234,23 @@
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-mail]').forEach(a => { const s = a.dataset.mailSubject; a.href = 'mailto:' + window.RENMENU.contattoEmail + (s ? '?subject=' + encodeURIComponent(s) : ''); a.textContent = window.RENMENU.contattoEmail; });
   });
+</script>
+<script>
+/* Contatore visite GoatCounter (senza cookie, niente di visibile):
+   attivo solo sulle pagine commerciali approvate di renmenu.com.
+   Fuori da questo perimetro lo script di conteggio non viene caricato. */
+(function () {
+  var host = location.hostname;
+  if (host !== 'renmenu.com' && host !== 'www.renmenu.com') return;
+  if (!/^\/(recensioni-google|lista-attesa|locale-pieno)?\/?$/.test(location.pathname)) return;
+  window.goatcounter = window.goatcounter || {};
+  window.goatcounter.endpoint = 'https://renmenu.goatcounter.com/count';
+  var s = document.createElement('script');
+  s.async = true;
+  s.src = '//gc.zgo.at/count.js';
+  s.dataset.goatcounter = 'https://renmenu.goatcounter.com/count';
+  document.body.appendChild(s);
+})();
 </script>
 </body>
 </html>
