@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Locale Pieno — Recensioni, menù QR e lista d'attesa in un canone | RenMenu</title>
+<meta name="description" content="Locale Pieno: recensioni Google risposte, menù QR aggiornato e lista d'attesa WhatsApp in un solo canone da 89 €/mese IVA inclusa. Pilota 49 €, campione gratuito.">
+<meta property="og:title" content="Locale Pieno — Recensioni, menù QR e lista d'attesa in un canone | RenMenu">
+<meta property="og:description" content="Recensioni risposte, menù aggiornato, fila sotto controllo. Un solo canone da 89 €/mese IVA inclusa, pilota 49 €, campione gratuito.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RenMenu">
+<meta property="og:url" content="https://renmenu.com/locale-pieno/">
+<meta property="og:image" content="https://renmenu.com/assets/og.png">
+<meta property="og:locale" content="it_IT">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../assets/fonts/g-24982ecdaf.css">
+<link rel="stylesheet" href="../assets/style.css">
+<meta name="theme-color" content="#7a1f2b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1512" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="RenMenu">
+<meta name="format-detection" content="telephone=yes">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="canonical" href="https://renmenu.com/locale-pieno/">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<style>
+  header.site { position: sticky; top: 0; z-index: 50; background: var(--color-bg); background: color-mix(in oklab, var(--color-bg) 85%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--color-divider); }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 64px; }
+  .nav__links { display: none; gap: var(--space-6); font-size: var(--text-sm); font-weight: 500; }
+  .nav__links a { text-decoration: none; color: var(--color-text-muted); }
+  .nav__links a:hover { color: var(--color-text); }
+  .nav__links a.current { color: var(--color-primary); font-weight: 700; }
+  .nav__right { display: flex; align-items: center; gap: var(--space-2); }
+  @media (min-width: 860px) { .nav__links { display: flex; } }
+  section { padding-block: clamp(var(--space-12), 8vw, var(--space-24)); }
+  .hero { padding-top: clamp(var(--space-10), 6vw, var(--space-20)); }
+  .hero h1 { font-size: var(--text-3xl); font-weight: 500; line-height: 1.02; letter-spacing: -0.02em; margin-top: var(--space-4); max-width: 16ch; }
+  .hero h1 em { font-style: italic; color: var(--color-primary); }
+  .hero__lead { margin-top: var(--space-5); font-size: var(--text-lg); color: var(--color-text-muted); max-width: 58ch; line-height: 1.45; }
+  .hero__cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-8); }
+  .hero__note { margin-top: var(--space-4); font-size: var(--text-xs); color: var(--color-text-faint); max-width: 62ch; }
+  .section-head { max-width: 64ch; margin-bottom: var(--space-10); }
+  .section-head h2 { font-size: var(--text-2xl); margin-top: var(--space-3); }
+  .section-head p { margin-top: var(--space-4); color: var(--color-text-muted); }
+  .band { background: var(--color-surface-offset); border-block: 1px solid var(--color-divider); }
+  .grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .grid--2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: var(--space-8); display: flex; flex-direction: column; }
+  .card--hi { border-color: var(--color-primary); box-shadow: var(--shadow-md); }
+  .card h3 { font-size: var(--text-lg); }
+  .card p { margin-top: var(--space-2); color: var(--color-text-muted); font-size: var(--text-sm); }
+  .card .num { font-family: var(--font-display); font-style: italic; font-size: var(--text-xl); color: var(--color-primary); display: block; margin-bottom: var(--space-4); }
+  .card ul { margin-top: var(--space-5); display: grid; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted); }
+  .card li { display: flex; gap: var(--space-2); }
+  .card li::before { content: '✓'; color: var(--color-primary); font-weight: 700; }
+  .price { font-family: var(--font-display); font-size: var(--text-2xl); margin-top: var(--space-3); line-height: 1; color: var(--color-primary); }
+  .price small { font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-text-muted); }
+  .example { background: var(--color-surface); border: 1px solid var(--color-divider); border-left: 4px solid var(--color-accent); border-radius: var(--radius-lg); padding: var(--space-6); margin-top: var(--space-8); max-width: var(--content-default); }
+  .example .stars { color: var(--color-accent); letter-spacing: 0.15em; }
+  .example p { color: var(--color-text-muted); margin-top: var(--space-2); font-size: var(--text-sm); }
+  .example .reply { background: var(--color-surface-2); border-radius: var(--radius-md); padding: var(--space-5); margin-top: var(--space-4); }
+  .example .reply p { color: var(--color-text); }
+  .rule .card { border-left: 4px solid var(--color-primary); }
+  .problem-list { list-style: none; display: grid; gap: var(--space-4); max-width: var(--content-default); }
+  .problem-list li { background: var(--color-surface); border: 1px solid var(--color-divider); border-left: 4px solid var(--color-accent); border-radius: var(--radius-lg); padding: var(--space-5); color: var(--color-text-muted); }
+  .faq { display: grid; gap: var(--space-2); max-width: var(--content-default); }
+  .faq details { border: 1px solid var(--color-divider); border-radius: var(--radius-lg); background: var(--color-surface); }
+  .faq summary { cursor: pointer; padding: var(--space-4) var(--space-5); font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: var(--space-4); }
+  .faq summary::after { content: '+'; color: var(--color-primary); font-family: var(--font-display); font-size: var(--text-lg); line-height: 1; }
+  .faq details[open] summary::after { content: '–'; }
+  .faq details p { padding: 0 var(--space-5) var(--space-5); color: var(--color-text-muted); font-size: var(--text-sm); }
+  .cta { background: var(--color-primary); color: var(--color-text-inverse); border-radius: var(--radius-xl); padding: clamp(var(--space-10), 6vw, var(--space-20)); text-align: center; }
+  .cta h2 { font-size: var(--text-2xl); }
+  .cta p { margin-top: var(--space-3); opacity: 0.85; max-width: 58ch; margin-inline: auto; }
+  .cta .btn--light { background: var(--color-text-inverse); color: var(--color-primary); margin-top: var(--space-8); }
+  .cta .btn--light:hover { background: #fff; transform: translateY(-1px); }
+  .cta .micro { font-size: var(--text-xs); margin-top: var(--space-4); }
+  footer.site { padding: var(--space-10) 0 calc(var(--space-10) + env(safe-area-inset-bottom)); font-size: var(--text-xs); color: var(--color-text-muted); display: flex; flex-wrap: wrap; gap: var(--space-4); justify-content: space-between; align-items: center; }
+  footer.site a { text-decoration: none; }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="container nav">
+    <a class="brand" href="../"><span data-logo></span><span data-brand-name>RenMenu</span></a>
+    <nav class="nav__links" aria-label="Principale">
+      <a href="../#come">Menù QR</a><a href="../recensioni-google/">Recensioni Google</a><a class="current" href="../locale-pieno/">Locale Pieno</a><a href="#prezzi">Prezzi</a><a href="#faq">Domande</a>
+    </nav>
+    <div class="nav__right">
+      <button class="theme-toggle" data-theme-toggle type="button"></button>
+      <a class="btn btn--primary btn--sm" href="https://wa.me/393515924327?text=Ciao!%20Vorrei%20il%20campione%20gratuito%20di%20Locale%20Pieno%20per%20il%20mio%20locale%3A">Campione gratuito</a>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="container hero">
+    <span class="eyebrow">Per ristoranti, pizzerie, osterie e bar indipendenti</p>
+    <h1>Recensioni risposte, menù aggiornato, <em>fila sotto controllo</em>.</h1>
+    <p class="hero__lead">Locale Pieno è il servizio fatto-per-te che tiene in ordine la tua scheda Google, il tuo menù QR e la tua lista d'attesa su WhatsApp. Un solo canone, nessun software da imparare, e ogni mese un report con i numeri in euro.</p>
+    <div class="hero__cta">
+      <a class="btn btn--primary" href="https://wa.me/393515924327?text=Ciao!%20Vorrei%20il%20campione%20gratuito%20di%20Locale%20Pieno%20per%20il%20mio%20locale%3A">Richiedi il campione gratuito</a>
+      <a class="btn btn--ghost" href="#prezzi">Vedi i prezzi</a>
+    </div>
+    <p class="hero__note">Ti prepariamo gratis le risposte alle ultime 5 recensioni senza risposta del tuo locale. Se non ti piacciono, finisce lì.</p>
+  </section>
+
+  <section class="container">
+    <span class="eyebrow">Il problema</span>
+    <h2>Le cose che rimandi perché sei in sala.</h2>
+    <ul class="problem-list">
+      <li>Una recensione da 1 stella resta lì, senza risposta, e la legge chi sta decidendo dove cenare stasera.</li>
+      <li>Il menù ha tre prezzi corretti a penna e il piatto che non fate più da un mese.</li>
+      <li>Sabato sera la gente alla porta chiede “quanto c'è da aspettare?”, sente “venti minuti” e se ne va. Alcuni sarebbero rimasti, se avessero potuto fare un giro e ricevere un messaggio al loro turno.</li>
+    </ul>
+    <p class="sub">Non è pigrizia: è che lavori. Locale Pieno fa queste tre cose al posto tuo, con la tua approvazione su tutto ciò che esce col tuo nome.</p>
+  </section>
+
+  <section class="band">
+    <div class="container">
+      <span class="eyebrow">Cosa include</span>
+      <h2>Tre servizi e un report. Un solo referente.</h2>
+      <div class="grid grid--2">
+        <div class="card">
+          <p class="num">1</p>
+          <h3>Recensioni Google risposte entro 24 ore lavorative</h3>
+          <p>Ogni nuova recensione riceve una risposta preparata da noi e approvata da te su WhatsApp prima della pubblicazione, fino a 40 al mese. Le negative non escono mai senza il tuo ok esplicito; per le positive, solo se lo autorizzi per iscritto all'avvio, pubblichiamo la bozza con il tono pre-approvato dopo 12 ore di silenzio. Nel primo mese sistemiamo anche l'arretrato recente senza risposta. Scheda Google in ordine e QR da banco per chiedere recensioni a tutti, senza incentivi. Accesso come gestore della scheda, revocabile in un clic: mai la tua password.</p>
+        </div>
+        <div class="card">
+          <p class="num">2</p>
+          <h3>Menù QR fatto per te</h3>
+          <p>Costruiamo noi il menù digitale RenMenu dal tuo menù attuale, anche da una foto del foglio in sala: QR pronto da stampare per tavoli e vetrina, italiano e inglese, allergeni a norma. Gli aggiornamenti sono <strong>illimitati via WhatsApp</strong>, come nel piano menù: ci mandi la modifica con un messaggio e la applichiamo noi.</p>
+        </div>
+        <div class="card" id="lista-attesa">
+          <p class="num">3</p>
+          <h3>Lista d'attesa su WhatsApp</h3>
+          <p>QR all'ingresso: il cliente si mette in coda dal telefono, senza scaricare app, e vede il suo turno. Quando il tavolo è pronto lo avvisi su WhatsApp con un tocco dal telefono del locale. Chiaro fin da subito: l'avviso è manuale; la versione automatica è in preparazione e non è inclusa in questo canone.</p>
+        </div>
+        <div class="card">
+          <p class="num">4</p>
+          <h3>Report mensile in euro</h3>
+          <p>Entro il giorno 5: recensioni ricevute e risposte, clienti entrati in lista e quanti si sono seduti, visite al menù. Il valore stimato è calcolato con una formula prudente e dichiarata nel report stesso. Niente numeri gonfiati: se un mese va male, il report lo dice.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="container" id="prezzi">
+    <span class="eyebrow">Prezzi</span>
+    <h2>Un canone solo. Disdetta libera.</h2>
+    <div class="grid grid--3">
+      <div class="card"><h3>Campione gratuito</h3><p class="price">0 €</p>
+        <ul><li>Risposte alle tue ultime 5 recensioni senza risposta</li><li>Pronto da leggere, senza impegno</li><li>Se non ti piace, non paghi nulla e non ti ricontattiamo</li></ul></div>
+      <div class="card"><h3>Mese pilota</h3><p class="price">49 € <small>IVA inclusa</small></p>
+        <ul><li>Primo mese completo: attivazione, arretrato recensioni, menù QR e lista d'attesa</li><li>Nessuna setup fee</li><li>A fine mese ricevi il report e decidi</li></ul></div>
+      <div class="card card--hi"><h3>Locale Pieno</h3><p class="price">89 € <small>/ mese, IVA inclusa</small></p>
+        <ul><li>Dal secondo mese, tutto incluso</li><li>Disdetta libera a fine mese, con un messaggio</li><li>Pagamento mensile con carta o bonifico</li><li>Nessun vincolo annuale, nessuna penale</li></ul></div>
+    </div>
+    <p class="sub">Da sole, le tre componenti costerebbero 133 €/mese (recensioni 79 €, menù QR 25 €, lista d'attesa 29 €). Il pacchetto è uno sconto vero, non un prezzo barrato inventato. E il servizio solo recensioni resta disponibile a 79 €/mese IVA inclusa dopo il pilota, per chi non ha fila né bisogno di menù: <a href="../recensioni-google/"><strong>guarda la pagina recensioni</strong></a>.</p>
+  </section>
+
+  <section class="band">
+    <div class="container">
+      <span class="eyebrow">Come si parte</span>
+      <h2>Dal campione al report, in tre passaggi.</h2>
+      <div class="grid grid--3">
+        <div class="card"><p class="num">1</p><h3>Campione gratuito</h3><p>Ci dici il nome del locale, ti prepariamo le 5 risposte e te le mandiamo.</p></div>
+        <div class="card"><p class="num">2</p><h3>Mese pilota a 49 €</h3><p>Se il campione ti convince, attiviamo tutto entro 7 giorni: ci serve l'accesso come gestore della scheda Google (mai la password, revocabile in un clic), il menù attuale e dieci minuti per il tono delle risposte.</p></div>
+        <div class="card"><p class="num">3</p><h3>Decidi col report in mano</h3><p>Rinnovi a 89 €/mese o smetti. Le risposte pubblicate e il menù restano tuoi in ogni caso.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="container">
+    <span class="eyebrow">Cosa non promettiamo</span>
+    <h2>Niente fumo. Lavoro fatto e numeri veri.</h2>
+    <p class="sub">Non promettiamo più clienti, un rating più alto o il locale pieno ogni sera: chi lo promette vende fumo. Non compriamo recensioni, non offriamo incentivi in cambio di stelle, non selezioniamo solo i clienti contenti: è vietato da Google e distrugge la fiducia. Promettiamo lavoro fatto, tempi rispettati, approvazione tua su tutto e numeri veri ogni mese. Se per colpa nostra non attiviamo il servizio entro 7 giorni dalla consegna dei materiali, il pilota ti viene rimborsato.</p>
+  </section>
+
+  <section class="container" id="faq" style="padding-top:0"><div class="faq">
+    <span class="eyebrow">Domande frequenti</span>
+    <h2>Quello che ci chiedono i titolari.</h2>
+    <details><summary>Devo darvi la password di Google?</summary><p>No, mai. Ci inviti come gestori della scheda: vediamo le recensioni e possiamo rispondere, e tu puoi revocarci in un clic quando vuoi.</p></details>
+    <details><summary>Chi scrive le risposte? Sembreranno finte?</summary><p>Le prepariamo noi sul tono concordato con te, tu le approvi su WhatsApp prima che escano. Le recensioni negative non escono mai senza il tuo ok esplicito. Se una risposta non ti piace, la cambiamo o non la pubblichiamo.</p></details>
+    <details><summary>Ho già un gestionale per le prenotazioni.</summary><p>Locale Pieno non lo sostituisce: niente prenotazioni, niente cassa. Facciamo le tre cose che di solito il gestionale non fa: recensioni, menù QR e fila alla porta.</p></details>
+    <details><summary>Non ho mai fila, mi serve lo stesso?</summary><p>La lista d'attesa no, e non te la vendiamo. Puoi partire dal solo servizio recensioni: pilota 49 €, poi 79 €/mese IVA inclusa. Se un domani la fila arriva, aggiungi il resto.</p></details>
+    <details><summary>Quanto tempo devo dedicarci io?</summary><p>Dieci minuti all'inizio per il tono delle risposte, poi gli ok alle bozze su WhatsApp e le modifiche del menù quando cambiano. Il resto lo facciamo noi.</p></details>
+    <details><summary>E se voglio smettere?</summary><p>Disdetta libera a fine mese, con un messaggio. Nessun vincolo annuale, nessuna penale. Le risposte pubblicate restano sulla tua scheda e il menù resta tuo.</p></details>
+    <details><summary>L'avviso di turno è automatico?</summary><p>Oggi è manuale: un tocco dal telefono del locale quando il tavolo è pronto. La versione automatica dal numero del servizio è in preparazione e non è inclusa in questo canone; quando sarà pronta la proporremo come piano superiore, con i limiti dichiarati.</p></details>
+    <details><summary>In che zona lavorate?</summary><p>Gorizia, Trieste e Udine, di persona. Siamo all'inizio e preferiamo pochi locali seguiti bene: se sei fuori zona, scrivici e ti diciamo onestamente se possiamo seguirti a distanza.</p></details></div></section>
+
+  <section class="container" style="padding-top:0">
+    <div class="cta">
+      <h2>Parti dal campione gratuito.</h2>
+      <p>Dicci il nome del tuo locale: ti prepariamo le risposte alle ultime 5 recensioni senza risposta e te le mandiamo da leggere. Nessun impegno, nessuna telefonata commerciale a sorpresa.</p>
+      <a class="btn btn--light" href="https://wa.me/393515924327?text=Ciao!%20Vorrei%20il%20campione%20gratuito%20di%20Locale%20Pieno%20per%20il%20mio%20locale%3A">Richiedi il campione gratuito su WhatsApp</a>
+      <p class="hero__note" style="color:var(--inverse);opacity:.85">Oppure scrivici a <a href="mailto:menu@renmenu.com">menu@renmenu.com</a> · Riccardo Iuran, Gorizia</p>
+    </div>
+  </section>
+
+</main>
+<footer class="site container">
+  <a class="brand" href="../" style="font-size:var(--text-base)"><span data-logo></span><span data-brand-name>RenMenu</span></a>
+  <span>Gorizia, Friuli Venezia Giulia · attivi in tutta Italia · <a data-mail href="#">email</a></span>
+  <span><a href="../">Menù QR</a> · <a href="../recensioni-google/">Recensioni Google</a> · <a href="../locale-pieno/">Locale Pieno</a> · <a href="../legale/termini.html">Termini</a> · <a href="../legale/privacy.html">Privacy</a> · <a href="../legale/cookie.html">Cookie</a></span>
+</footer>
+<script src="../assets/common.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-mail]').forEach(a => { a.href = 'mailto:' + window.RENMENU.contattoEmail; a.textContent = window.RENMENU.contattoEmail; });
+  });
+</script>
+</body>
+</html>
