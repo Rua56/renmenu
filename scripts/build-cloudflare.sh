@@ -7,7 +7,7 @@ rm -rf dist
 mkdir -p dist/blanch/assets dist/blanch/data dist/blanch/qr
 # Keep all public pages and demos reachable at the same path relative to site root.
 cp index.html 404.html manifest.webmanifest dist/
-cp -R assets anteprima crea demo legale menu menus paga casi-studio richard recensioni-google locale-pieno dist/
+cp -R assets anteprima crea demo legale menu menus paga casi-studio richard recensioni-google lista-attesa locale-pieno dist/
 cp blanch/index.html dist/blanch/index.html
 cp blanch/assets/* dist/blanch/assets/
 cp blanch/data/menu.json dist/blanch/data/menu.json
@@ -38,6 +38,7 @@ cat > dist/sitemap.xml <<'EOF'
   <url><loc>https://renmenu.com/anteprima/</loc></url>
   <url><loc>https://renmenu.com/casi-studio/trattoria-blanch/</loc></url>
   <url><loc>https://renmenu.com/recensioni-google/</loc></url>
+  <url><loc>https://renmenu.com/lista-attesa/</loc></url>
   <url><loc>https://renmenu.com/locale-pieno/</loc></url>
 </urlset>
 EOF
@@ -46,5 +47,6 @@ EOF
 [ -s dist/blanch/data/menu.json ]
 [ -s dist/sitemap.xml ]
 [ -s dist/recensioni-google/index.html ]
+[ -s dist/lista-attesa/index.html ]
 [ -s dist/locale-pieno/index.html ]
 printf 'Built Cloudflare Pages output: %s files\n' "$(find dist -type f | wc -l | tr -d ' ')"
