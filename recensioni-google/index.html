@@ -88,7 +88,7 @@
     </nav>
     <div class="nav__right">
       <button class="theme-toggle" data-theme-toggle type="button"></button>
-      <a class="btn btn--primary btn--sm" href="https://wa.me/393515924327?text=Ciao!%20Vorrei%20il%20campione%20gratuito%20delle%20risposte%20alle%20recensioni%20Google%20per%20il%20mio%20locale%3A">Campione gratuito</a>
+      <a class="btn btn--primary btn--sm" href="https://wa.me/393515924327?text=Ciao%20Riccardo%2C%20vorrei%20il%20campione%20gratuito%20delle%20risposte%20alle%20recensioni%20Google%20per%20il%20mio%20locale%3A%20%5Bnome%20locale%5D">Campione gratuito</a>
     </div>
   </div>
 </header>
@@ -98,7 +98,7 @@
     <h1>Le recensioni del tuo locale, <em>risposte tutte</em>. Senza pensarci tu.</h1>
     <p class="hero__lead">Ogni nuova recensione Google riceve una risposta preparata da noi entro 24 ore lavorative e approvata da te su WhatsApp prima della pubblicazione. Tu leggi la bozza e dai l'ok: il resto lo facciamo noi.</p>
     <div class="hero__cta">
-      <a class="btn btn--primary" href="https://wa.me/393515924327?text=Ciao!%20Vorrei%20il%20campione%20gratuito%20delle%20risposte%20alle%20recensioni%20Google%20per%20il%20mio%20locale%3A">Richiedi il campione gratuito</a>
+      <a class="btn btn--primary" href="https://wa.me/393515924327?text=Ciao%20Riccardo%2C%20vorrei%20il%20campione%20gratuito%20delle%20risposte%20alle%20recensioni%20Google%20per%20il%20mio%20locale%3A%20%5Bnome%20locale%5D">Richiedi il campione gratuito</a>
       <a class="btn btn--ghost" href="#prezzi">Vedi i prezzi</a>
     </div>
     <p class="hero__note">Ti prepariamo gratis le bozze di risposta alle ultime 5 recensioni senza risposta del tuo locale. Se non ti piacciono, finisce lì.</p>
@@ -185,21 +185,21 @@
     <div class="cta">
       <h2>Parti dal campione gratuito.</h2>
       <p>Dicci il nome del tuo locale: ti prepariamo le bozze di risposta alle ultime 5 recensioni senza risposta e te le mandiamo da leggere. Nessun impegno, nessuna telefonata commerciale a sorpresa.</p>
-      <a class="btn btn--light" href="https://wa.me/393515924327?text=Ciao!%20Vorrei%20il%20campione%20gratuito%20delle%20risposte%20alle%20recensioni%20Google%20per%20il%20mio%20locale%3A">Richiedi il campione gratuito su WhatsApp</a>
-      <p class="hero__note" style="color:var(--inverse);opacity:.85">Oppure scrivici a <a href="mailto:menu@renmenu.com">menu@renmenu.com</a> · Riccardo Iuran, Gorizia</p>
+      <a class="btn btn--light" href="https://wa.me/393515924327?text=Ciao%20Riccardo%2C%20vorrei%20il%20campione%20gratuito%20delle%20risposte%20alle%20recensioni%20Google%20per%20il%20mio%20locale%3A%20%5Bnome%20locale%5D">Richiedi il campione gratuito su WhatsApp</a>
+      <p class="hero__note" style="color:var(--inverse);opacity:.85">Oppure scrivici a <a href="mailto:menu@renmenu.com?subject=Campione%20gratuito%20recensioni%20Google">menu@renmenu.com</a> · Riccardo Iuran, Gorizia</p>
     </div>
   </section>
 
 </main>
 <footer class="site container">
   <a class="brand" href="../" style="font-size:var(--text-base)"><span data-logo></span><span data-brand-name>RenMenu</span></a>
-  <span>Gorizia, Friuli Venezia Giulia · attivi in tutta Italia · <a data-mail href="#">email</a></span>
+  <span>Gorizia, Friuli Venezia Giulia · attivi in tutta Italia · <a data-mail data-mail-subject="Campione gratuito recensioni Google" href="mailto:menu@renmenu.com?subject=Campione%20gratuito%20recensioni%20Google">menu@renmenu.com</a></span>
   <span><a href="../">Menù QR</a> · <a href="../recensioni-google/">Recensioni Google</a> · <a href="../locale-pieno/">Locale Pieno</a> · <a href="../legale/termini.html">Termini</a> · <a href="../legale/privacy.html">Privacy</a> · <a href="../legale/cookie.html">Cookie</a></span>
 </footer>
 <script src="../assets/common.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-mail]').forEach(a => { a.href = 'mailto:' + window.RENMENU.contattoEmail; a.textContent = window.RENMENU.contattoEmail; });
+    document.querySelectorAll('[data-mail]').forEach(a => { const s = a.dataset.mailSubject; a.href = 'mailto:' + window.RENMENU.contattoEmail + (s ? '?subject=' + encodeURIComponent(s) : ''); a.textContent = window.RENMENU.contattoEmail; });
   });
 </script>
 </body>
