@@ -7,7 +7,7 @@
 // Non risponde al mittente, non genera bozze né pubblica nulla: il resto lo fa l'orologio.
 import PostalMime from './vendor/postal-mime/postal-mime.js';
 import { htmlToText } from './vendor/postal-mime/text-format.js';
-import { APPROVAL_SQL, DOMAIN_INBOX, REFERENCE, VERIFY_SQL, buildImportBatch, buildReplyBatch, buildUnlinkedReplyBatch, replyReference, unforwardSubject } from './mail-import.js';
+import { APPROVAL_SQL, DOMAIN_INBOX, REFERENCE, VERIFY_SQL, buildImportBatch, buildReplyBatch, buildUnlinkedReplyBatch, normalizeHeaderMessageId, replyReference, unforwardSubject } from './mail-import.js';
 import { assessReply, stripQuoted } from './approvals.js';
 
 export const MAX_RAW_BYTES = 30_000_000; // Email Routing accetta fino a 25 MiB
@@ -23,7 +23,7 @@ async function sha256Hex(input) {
 // ID stabile del messaggio (lettere e cifre): dal Message-ID, o dall'email intera se manca.
 // Lo stesso messaggio consegnato due volte dà lo stesso ID, quindi nessuna pratica doppia.
 export async function mailMessageId(headerId, raw) {
-  const id = String(headerId || '').trim();
+  const id = normalizeHeaderMessageId(headerId);
   return `m${(await sha256Hex(id || raw)).slice(0, 40)}`;
 }
 

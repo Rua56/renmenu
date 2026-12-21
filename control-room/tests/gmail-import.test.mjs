@@ -29,7 +29,7 @@ describe('Import automatico Gmail → D1 staging', () => {
     assert.equal(request[0].plan, 'da_definire');
     assert.match(request[0].source_text, /^Oggetto ricevuto: Nuovo menu\n\nLocale: Osteria Prova/);
     const clients = db.prepare('SELECT name,email FROM clients').all();
-    assert.deepEqual(clients.map((c) => ({ ...c })), [{ name: 'Nuovo contatto email', email: 'cliente@example.com' }]);
+    assert.deepEqual(clients.map((c) => ({ ...c })), [{ name: 'Osteria Prova', email: 'cliente@example.com' }]);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM audit_events').get().n, 1);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM drafts').get().n, 0, 'nessuna bozza automatica');
   });

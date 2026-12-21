@@ -104,10 +104,17 @@ function clientById(id) { return state?.clients.find((client) => client.id === i
 function selectedClient() { return clientById(selectedClientId) || clientById(requestById()?.clientId) || null; }
 function draftForRequest(id = selectedRequestId) { return state?.drafts.find((draft) => draft.requestId === id) || null; }
 function requestForDraft(draft) { return draft ? requestById(draft.requestId) : null; }
+function requestLabel(request) {
+  const client = clientById(request.clientId);
+  const draft = draftForRequest(request.id);
+  const approval = (state?.approvals || []).find((entry) => entry.requestId === request.id);
+  const when = request.createdAt ? new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(request.createdAt)).replace(',', '') : '';
+  const items = draft?.menu?.sezioni ? draft.menu.sezioni.reduce((total, section) => total + (section.voci || []).length, 0) : 0;
+  return [client?.name || request.subject, requestTypeLabel(request), when, statusLabel(request.status), approval?.referenceCode, draft ? `bozza v${draft.revision}` : 'senza bozza', items ? `${items} voci` : ''].filter(Boolean).join(' · ');
+}
 function requestOptions(selected = selectedRequestId, includeEmpty = false) {
   const empty = includeEmpty ? '<option value="">Nessuna pratica</option>' : '';
-  // Pratiche con lo stesso nome (per esempio un messaggio ripetuto): si distingue quella che ha la bozza.
-  return `${empty}${visibleRequests().map((request) => `<option value="${escapeHtml(request.id)}" ${request.id === selected ? 'selected' : ''}>${escapeHtml(request.subject)}${draftForRequest(request.id) ? '' : ' · senza bozza'}</option>`).join('')}`;
+  return `${empty}${visibleRequests().map((request) => `<option value="${escapeHtml(request.id)}" ${request.id === selected ? 'selected' : ''}>${escapeHtml(requestLabel(request))}</option>`).join('')}`;
 }
 function clientOptions(selected = '') { return (state?.clients || []).map((client) => `<option value="${escapeHtml(client.id)}" ${client.id === selected ? 'selected' : ''}>${escapeHtml(client.name)}</option>`).join(''); }
 function categoryOptions(selected = 'nuovo_standard', legacyKind = '') {
