@@ -618,6 +618,7 @@ describe('Comandi vocali di Jarvis', () => {
       assert.match(ask.text, /Con il tuo tocco confermi di aver controllato prezzi, allergeni e lingue/);
       assert.match(ask.text, /jarvis-hook\/bozza\/BZ-/);
       assert.match(ask.text, /Pubblico solo dopo il tuo SÌ/);
+      assert.doesNotMatch(ask.text, /undefined/, 'proposte manuali mai formattate come allergeni');
       const draft = await db.prepare('SELECT id,revision FROM drafts').bind().first();
       const data = JSON.stringify(ask.reply_markup);
       assert.ok(data.includes(`aff:${draft.id}:${draft.revision}:`), data);

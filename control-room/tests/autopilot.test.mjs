@@ -62,7 +62,7 @@ async function call(db, path, payload, extra = {}) {
 const action = (db, type, payload) => call(db, 'actions', { type, payload });
 
 import { buildImportBatch } from '../staging/gmail-import.mjs';
-import { autopilotPreview } from '../cloudflare/functions/_lib/autopilot.js';
+import { autopilotMessage, autopilotPreview } from '../cloudflare/functions/_lib/autopilot.js';
 
 const email = (messageId, subject, text) => ({ messageId, from: 'locale@example.com', to: 'renmenu1569@gmail.com', subject, text,
   receivedAt: '2026-10-02T18:00:00Z', relevant: true, bodyComplete: true, hasAttachments: false, attachmentNames: [], ambiguous: false });
@@ -118,5 +118,8 @@ describe('Autopilota di Jarvis', () => {
     assert.equal(preview('Spritz', 'Il prezzo dello spritz passa a 4 euro').category, 'prezzo');
     assert.equal(preview('Menu', 'Meglio annuale o premium?\nLocale: X').action, 'proponi');
     assert.equal(preview('Ciao', 'grazie mille').action, 'chiedi');
+    const photoOnly = autopilotMessage('Nuovo menu', { kind: 'nuovo', venue: 'Osteria Foto', categoryLabel: 'Nuovo menu Standard', items: 0, notes: [], extras: [], ai: null }, 'bozza');
+    assert.doesNotMatch(photoOnly, /0 piatti letti/);
+    assert.match(photoOnly, /da verificare in Revisione/);
   });
 });

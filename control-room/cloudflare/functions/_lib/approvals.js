@@ -152,15 +152,40 @@ export function proposeReplyChanges(text, menu) {
   const sections = (menu?.sezioni || []).map((section) => italianName(section?.nome));
   const proposals = [];
   const add = (entry) => proposals.push({ id: `p${proposals.length + 1}`, ...entry });
-  // "… a 35 euro e il coperto 2 euro": il coperto diventa una frase a parte.
-  for (const raw of reply.split(/\.(?=\s|$)|[!;]|,?\s+e\s+(?=(?:anche\s+)?(?:il\s+)?coperto\b)|,?\s+(?:e\s+)?poi(?:\s*,)?\s+(?=[a-zà-ÿ])/i)) {
+  // "Approvo, Marco" / "Approvo. Marco": la firma finale sulla stessa riga non è una modifica.
+  const signedApproval = reply.match(/^(approv\w*|va bene(?: così)?|tutto ok|tutto corretto|ok|grazie)[,!.]\s+(.+)$/i);
+  const unsignedReply = signedApproval && isSignature(signedApproval[2].trim()) ? signedApproval[1] : reply;
+  // "… a 35 euro e il coperto 2 euro" e "lo spritz a 5 e la panna cotta non la facciamo più":
+  // ogni clausola coordinata con articolo diventa una frase a parte.
+  const baseSentences = unsignedReply.split(/\.(?=\s|$)|[!;]|,?\s+e\s+(?=(?:anche\s+)?(?:il\s+)?coperto\b)|,?\s+(?:e\s+)?poi(?:\s*,)?\s+(?=[a-zà-ÿ])/i)
+    .map((part) => part.trim()).filter(Boolean);
+  // Dividi le clausole coordinate solo se sono davvero due richieste: a sinistra c'è già un
+  // prezzo/azione, oppure a destra una rimozione/aggiunta. «Spritz e panna cotta costano 5»
+  // resta una frase ambigua e non assegna il prezzo a un piatto solo.
+  const sentences = baseSentences.flatMap((sentence) => {
+    const parts = [];
+    let rest = sentence;
+    for (;;) {
+      const match = /,?\s+e\s+(?=(?:il|lo|la|i|gli|le|l['’])\b)/i.exec(rest);
+      if (!match) { parts.push(rest); break; }
+      const left = rest.slice(0, match.index), right = rest.slice(match.index + match[0].length);
+      const leftActs = /\d|€|\beuro\b|\b(?:togli\w*|rimuov\w*|elimin\w*|cancell\w*|aggiung\w*|costa|costano|facciamo|diventa|passa)\b/i.test(left);
+      const rightActs = /\bnon\s+(?:lo|la|li|le)\s+(?:facciamo|faccio|abbiamo)\s+più(?![A-Za-zÀ-ÿ])|\b(?:togli\w*|rimuov\w*|elimin\w*|cancell\w*|aggiung\w*)\b/i.test(right);
+      if (!leftActs && !rightActs) { parts.push(rest); break; }
+      parts.push(left); rest = right;
+    }
+    return parts.map((part) => part.trim()).filter(Boolean);
+  });
+  // Firma come ultima frase dopo un'approvazione/cortesia chiara ("Va bene così. Marta Zorzut").
+  if (sentences.length > 1 && isSignature(sentences.at(-1))) sentences.pop();
+  for (const raw of sentences) {
     // Riempitivi che non fanno parte del nome: "questo piatto:", "nelle informazioni", "anche".
     const sentence = raw.trim().replace(/\b(?:questo|questi|il|un|i|seguente|seguenti|nuovo|nuovi)\s+(?:nuovo\s+)?piatt[oi]\s*:?\s*/gi, '')
       .replace(/\s*\b(?:nelle|nella|tra\s+le)\s+(?:informazioni|info|note)\b/gi, '').replace(/\s+/g, ' ').trim()
       .replace(/^(?:poi|e)\s+/i, '').replace(/\s+(?:poi|e)$/i, '')
       // "Buongiorno, lo spritz ora costa 5": il saluto in testa non nasconde la richiesta.
       .replace(/^(?:buongiorno|buonasera|salve|ciao|gentile\s+riccardo|ciao\s+riccardo)\s*[,!:]\s*(?=\S)/i, '');
-    if (!sentence || /^\d{1,2}$/.test(sentence) || GREETING.test(sentence) || /^(?:approv\w*|ok|va bene|tutto ok)\W*$/i.test(sentence)) continue;
+    if (!sentence || /^\d{1,2}$/.test(sentence) || GREETING.test(sentence) || /^(?:approv\w*|ok|va bene(?: così)?|tutto ok|tutto corretto)\W*$/i.test(sentence)) continue;
     const extra = detectExtra(sentence, menu);
     if (extra) { add(extra); continue; }
     const words = new Set(plainWords(sentence));
@@ -170,7 +195,7 @@ export function proposeReplyChanges(text, menu) {
     const best = matched.length ? Math.max(...matched.map((item) => item.score)) : 0;
     const candidates = matched.filter((item) => item.score === best);
     const isAdd = /\b(?:aggiung\w*|inserit\w*|inserire)\b/i.test(sentence);
-    const isRemove = /\b(?:togli\w*|tolg\w*|rimuov\w*|elimin\w*|cancell\w*)\b/i.test(sentence);
+    const isRemove = /\b(?:togli\w*|tolg\w*|rimuov\w*|elimin\w*|cancell\w*)\b|\bnon\s+(?:lo|la|li|le)\s+(?:facciamo|faccio|abbiamo)\s+più(?![A-Za-zÀ-ÿ])|\b(?:è|e)\s+finit[oa]\b|\besaurit[oa]\b|\bfuori\s+menu\b/i.test(sentence);
     if (isAdd) {
       // Sezione indicata dal locale ("nei secondi", "tra i dolci", "nella sezione Pizze"): ha la
       // precedenza sulla scelta automatica e viene tolta dal nome del piatto.
@@ -199,15 +224,15 @@ export function proposeReplyChanges(text, menu) {
         }
         continue;
       }
-    } else if (isRemove && candidates.length === 1) {
+    } else if (isRemove && matched.length === 1 && candidates.length === 1) {
       add({ type: 'rimuovi', si: candidates[0].si, vi: candidates[0].vi, name: candidates[0].name, source: sentence });
       continue;
-    } else if (candidates.length === 1 && prices.length === 1) {
+    } else if (matched.length === 1 && candidates.length === 1 && prices.length === 1) {
       const [item] = candidates;
       if (item.price !== prices[0]) add({ type: 'prezzo', si: item.si, vi: item.vi, name: item.name, before: item.price, after: prices[0], source: sentence });
       continue;
     }
-    add({ type: 'manuale', source: sentence, note: candidates.length > 1 ? `Più piatti possibili: ${candidates.map((item) => item.name).join(', ')}.` : 'Jarvis non riconosce una modifica precisa: gestiscila a mano nel Builder.' });
+    add({ type: 'manuale', source: sentence, note: matched.length > 1 ? `La frase nomina più piatti (${matched.map((item) => item.name).join(', ')}): non applico niente da solo.` : 'Jarvis non riconosce una modifica precisa: gestiscila a mano nel Builder.' });
   }
   return proposals;
 }

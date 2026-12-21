@@ -111,7 +111,7 @@ describe('Comprensione delle richieste dei clienti (modelli gratuiti)', () => {
       const run = await act(db, 'runAutopilot', {}, { GITHUB_PROVIDER: 'live', GITHUB_TOKEN: 't', GITHUB_FETCH: github, TRANSLATION_PROVIDER: 'disabled', AI: ai });
       assert.equal(run.status, 200, JSON.stringify(run.body));
       const audit = await db.prepare('SELECT action,summary FROM audit_events WHERE request_id=? ORDER BY created_at').bind(requestId).all();
-      assert.deepEqual(ai.calls, ['richiesta', 'operazioni'], JSON.stringify({ done: run.body.result.done, audit: audit.results }));
+      assert.deepEqual(ai.calls, ['richiesta'], JSON.stringify({ done: run.body.result.done, audit: audit.results })); // modifiche ora lette dalle regole, niente seconda chiamata al modello
       const request = await db.prepare('SELECT category,kind FROM requests WHERE id=?').bind(requestId).first();
       assert.equal(request.category, 'prezzo');
       const draft = await db.prepare('SELECT menu_json FROM drafts WHERE request_id=?').bind(requestId).first();
@@ -120,8 +120,7 @@ describe('Comprensione delle richieste dei clienti (modelli gratuiti)', () => {
       assert.deepEqual(menu.sezioni.map((s) => s.voci.map((v) => `${v.nome.it} ${v.prezzo}`)), [['Frico con polenta 12,00', 'Tagliere di salumi 14,00'], ['Spritz Aperol 5,00']]);
       const note = await db.prepare("SELECT body FROM notifications WHERE request_id=? AND subject LIKE 'Jarvis%'").bind(requestId).first();
       assert.match(note.body, /Ho capito: Spritz a 5 euro e niente più gubana\./);
-      assert.match(note.body, /Modifiche applicate:/);
-      assert.ok(run.body.result.done[0].buttons.some(([, data]) => data.startsWith('undo:')), 'pulsante Annulla su Telegram');
+      assert.match(note.body, /aggiornamento pronto per il menu online/);
     } finally { db.close(); }
   });
 

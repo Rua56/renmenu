@@ -42,6 +42,9 @@ test('Risposte ai clienti: scarta numeri, date e link inventati dal modello', ()
   assert.equal(groundReply('Pronto il 17 come chiesto.', { facts, message: 'per il 17 ce la fate?' }), 'Pronto il 17 come chiesto.');
   assert.equal(groundReply('Ecco il menu: https://renmenu.com/m/bar', { facts, message: 'link?', menuUrl: 'https://renmenu.com/m/bar' }), 'Ecco il menu: https://renmenu.com/m/bar');
   assert.match(groundReply('Buongiorno, ricevuto tutto.', { facts, channel: 'email' }), /Riccardo · RenMenu$/);
+  for (const signed of ['Buongiorno, ricevuto tutto.\n\nOsteria Prova Jarvis', 'Buongiorno, ricevuto tutto.\n\nOsteria Prova Jarvis · RenMenu', 'Buongiorno, ricevuto tutto.\n\nRiccardo · RenMenu'])
+    assert.equal(groundReply(signed, { facts, channel: 'email', clientName: 'Osteria Prova Jarvis' }),
+      'Buongiorno, ricevuto tutto.\n\nRiccardo · RenMenu');
 });
 
 test('Risposte ai clienti: modello gratuito, poi modello fisso; con un’indicazione niente modello fisso', async () => {

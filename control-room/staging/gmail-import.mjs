@@ -47,12 +47,26 @@ export function validateEvent(e) {
   if (!e || typeof e !== 'object') return 'INVALID_INPUT';
   if (String(e.to || '').toLowerCase() !== BUSINESS_INBOX) return 'NOT_BUSINESS_INBOX';
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(String(e.messageId || ''))) return 'INVALID_MESSAGE_ID';
+  if (e.headerMessageId != null && (typeof e.headerMessageId !== 'string' || e.headerMessageId.length > 512)) return 'INVALID_MESSAGE_ID';
+  if (e.originalTo != null && typeof e.originalTo !== 'string') return 'INVALID_INPUT';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e.from || ''))) return 'INVALID_SENDER';
   if (!Number.isFinite(Date.parse(e.receivedAt))) return 'INVALID_DATE';
   for (const key of ['relevant', 'bodyComplete', 'hasAttachments', 'ambiguous'])
     if (typeof e[key] !== 'boolean') return 'INVALID_INPUT';
   if (!Array.isArray(e.attachmentNames) || e.attachmentNames.length > 20) return 'INVALID_INPUT';
   return '';
+}
+
+export const DOMAIN_INBOX = 'menu@renmenu.com';
+/** Stesso ID canonico dell'ingresso diretto se il ponte passa l'header RFC Message-ID esatto. */
+export function canonicalMessageId(e) {
+  const header = String(e?.headerMessageId || '').trim();
+  return header ? `m${createHash('sha256').update(header).digest('hex').slice(0, 40)}` : String(e?.messageId || '');
+}
+/** Copia Gmail di un'email già arrivata su menu@renmenu.com: non importarla una seconda volta. */
+export function isDirectMailCopy(e) {
+  return String(e?.originalTo || '').trim().toLowerCase() === DOMAIN_INBOX
+    && String(e?.to || '').trim().toLowerCase() !== DOMAIN_INBOX;
 }
 
 // Restituisce { batch, ids, expectedStatus } oppure { error }.
@@ -74,7 +88,8 @@ export function buildImportBatch(e, stamp = new Date().toISOString()) {
     : 'Email Gmail importata; controllare fonte e dati prima di generare bozze. Conservare l’originale.';
   const step = incomplete ? 'Aprire il messaggio originale in Gmail e importare manualmente gli allegati prima della bozza.'
     : 'Verificare manualmente testo e dati della richiesta prima della bozza.';
-  const eventId = `gmail-event-${e.messageId}`, requestId = `gmail-request-${e.messageId}`, auditId = `gmail-audit-${e.messageId}`;
+  const messageId = canonicalMessageId(e);
+  const eventId = `gmail-event-${messageId}`, requestId = `gmail-request-${messageId}`, auditId = `gmail-audit-${messageId}`;
   const clientId = `gmail-contact-${createHash('sha256').update(from).digest('hex').slice(0, 32)}`;
   const status = incomplete ? 'needs_review' : 'imported';
   // Solo allegati in sospeso (corpo completo e chiaro): Jarvis li importa con lo script Gmail e poi riprende la pratica.
@@ -83,12 +98,12 @@ export function buildImportBatch(e, stamp = new Date().toISOString()) {
   if (!e.relevant) {
     return { ids: { eventId, requestId: null }, expectedStatus: 'ignored', batch: [{
       sql: "INSERT INTO external_events (id,source,source_event_id,request_id,status,reason,received_at) VALUES (?,'gmail',?,NULL,'ignored','not_relevant',?) ON CONFLICT(source,source_event_id) DO NOTHING",
-      params: [eventId, e.messageId, receivedAt] }] };
+      params: [eventId, messageId, receivedAt] }] };
   }
   const gate = "EXISTS (SELECT 1 FROM external_events WHERE id=? AND status='received')";
   const batch = [
     { sql: "INSERT INTO external_events (id,source,source_event_id,request_id,status,reason,received_at) VALUES (?,'gmail',?,NULL,'received',NULL,?) ON CONFLICT(source,source_event_id) DO NOTHING",
-      params: [eventId, e.messageId, receivedAt] },
+      params: [eventId, messageId, receivedAt] },
     { sql: `INSERT INTO clients (id,name,email,plan,internal_notes,revision,created_at,updated_at) SELECT ?,?,?,'da_definire','',1,?,? WHERE ${gate} AND NOT EXISTS (SELECT 1 FROM clients WHERE lower(email)=?)`,
       params: [clientId, PLACEHOLDER_CLIENT, from, stamp, stamp, eventId, from] },
     { sql: `INSERT INTO requests (id,client_id,subject,source_channel,source_text,kind,status,plan,contact_info,internal_notes,next_step,last_action_at,revision,created_at,updated_at) SELECT ?,(SELECT id FROM clients WHERE lower(email)=? ORDER BY created_at ASC LIMIT 1),?,'email',?,'altro',?,'da_definire',?,?,?,?,1,?,? WHERE ${gate} AND NOT EXISTS (SELECT 1 FROM requests WHERE id=?)`,
@@ -130,19 +145,39 @@ export function buildReplyBatch(e, approval, stamp = new Date().toISOString()) {
   const bytes = Buffer.byteLength(String(e.text || '').trim(), 'utf8');
   const partial = (!e.bodyComplete && bytes > 120) || e.ambiguous || e.hasAttachments || bytes > 3000;
   const text = partial ? `${PARTIAL_MARK}\n${raw}` : raw;
-  const eventId = `gmail-event-${e.messageId}`, auditId = `gmail-audit-${e.messageId}`;
+  const messageId = canonicalMessageId(e);
+  const eventId = `gmail-event-${messageId}`, auditId = `gmail-audit-${messageId}`;
   const gate = "EXISTS (SELECT 1 FROM external_events WHERE id=? AND status='received')";
   const batch = [
     { sql: "INSERT INTO external_events (id,source,source_event_id,request_id,status,reason,received_at) VALUES (?,'gmail',?,NULL,'received',NULL,?) ON CONFLICT(source,source_event_id) DO NOTHING",
-      params: [eventId, e.messageId, receivedAt] },
+      params: [eventId, messageId, receivedAt] },
     { sql: `UPDATE publication_approvals SET status='risposta_ricevuta',reply_message_id=?,reply_from=?,reply_text=?,reply_received_at=?,revision=revision+1,updated_at=? WHERE id=? AND status IN ('anteprima_pronta','anteprima_inviata','risposta_ricevuta') AND ${gate}`,
-      params: [e.messageId, from, text, receivedAt, stamp, approval.id, eventId] },
+      params: [messageId, from, text, receivedAt, stamp, approval.id, eventId] },
     { sql: `INSERT INTO audit_events (id,request_id,action,summary,actor,created_at) SELECT ?,?,'gmail.client_reply','Risposta del locale all’anteprima ricevuta: da valutare in Approvazioni.','gmail-connector',? WHERE ${gate} AND NOT EXISTS (SELECT 1 FROM audit_events WHERE id=?)`,
       params: [auditId, approval.request_id, stamp, eventId, auditId] },
     { sql: "UPDATE external_events SET request_id=?,status='imported',reason='client_reply' WHERE id=? AND status='received' AND EXISTS (SELECT 1 FROM publication_approvals WHERE id=? AND reply_message_id=?)",
-      params: [approval.request_id, eventId, approval.id, e.messageId] }
+      params: [approval.request_id, eventId, approval.id, messageId] }
   ];
   return { batch, ids: { eventId, requestId: approval.request_id }, expectedStatus: 'imported', kind: 'client_reply' };
+}
+
+export function buildUnlinkedReplyBatch(e, approval, issue, stamp = new Date().toISOString()) {
+  const error = validateEvent(e);
+  if (error) return { error };
+  const messageId = canonicalMessageId(e);
+  const eventId = `gmail-event-${messageId}`, auditId = `gmail-audit-${messageId}`;
+  const receivedAt = new Date(e.receivedAt).toISOString();
+  const reason = `reply_unlinked:${String(issue || 'REPLY_CODE_UNKNOWN').toLowerCase()}`;
+  const requestId = approval?.request_id || null;
+  const batch = [{
+    sql: "INSERT INTO external_events (id,source,source_event_id,request_id,status,reason,received_at) VALUES (?,'gmail',?,?,'needs_review',?,?) ON CONFLICT(source,source_event_id) DO NOTHING",
+    params: [eventId, messageId, requestId, reason, receivedAt]
+  }];
+  if (requestId) batch.push({
+    sql: "INSERT INTO audit_events (id,request_id,action,summary,actor,created_at) SELECT ?,?,'gmail.reply_unlinked','Risposta a un’anteprima non collegata automaticamente: da leggere nell’email originale.','gmail-connector',? WHERE EXISTS (SELECT 1 FROM external_events WHERE id=? AND status='needs_review') AND NOT EXISTS (SELECT 1 FROM audit_events WHERE id=?)",
+    params: [auditId, requestId, stamp, eventId, auditId]
+  });
+  return { batch, ids: { eventId, requestId }, expectedStatus: 'needs_review', kind: 'reply_unlinked', issue: String(issue || 'REPLY_CODE_UNKNOWN') };
 }
 
 export const VERIFY_SQL = 'SELECT status,request_id FROM external_events WHERE source=? AND source_event_id=?';
@@ -163,6 +198,9 @@ export function d1(sql, params) {
 export async function jarvisNote(event, plan, row) {
   try {
     const lib = (path) => import(new URL(`../cloudflare/functions/_lib/${path}`, import.meta.url).href);
+    if (plan.kind === 'reply_unlinked') {
+      return { jarvis: 'Riccardo, è arrivata una risposta a un’anteprima che non ho potuto collegare da solo: non ho creato una nuova pratica, leggila nell’email originale.' };
+    }
     if (plan.kind === 'client_reply') {
       const { assessReply } = await lib('approvals.js');
       const verdict = assessReply(String(event.text || '')).suggestion;
@@ -184,17 +222,23 @@ async function main(file) {
   const event = JSON.parse(readFileSync(file, 'utf8'));
   // Una risposta a un'anteprima si collega all'approvazione solo se il riferimento esiste e il
   // mittente coincide con il destinatario dell'anteprima; altrimenti segue l'import normale.
+  if (isDirectMailCopy(event)) {
+    console.log(JSON.stringify({ ok: true, messageId: canonicalMessageId(event), kind: 'duplicate_direct', status: 'skipped' }));
+    return;
+  }
   const reference = replyReference(event);
   const approval = reference ? d1(APPROVAL_SQL, [reference])?.results?.[0] : null;
   const reply = approval ? buildReplyBatch(event, approval) : null;
-  const plan = reply && !reply.error ? reply : buildImportBatch(event);
+  const plan = !reference ? buildImportBatch(event)
+    : reply && !reply.error ? reply
+      : buildUnlinkedReplyBatch(event, approval, reply?.error || 'REPLY_CODE_UNKNOWN');
   if (plan.error) { console.log(JSON.stringify({ ok: false, reason: plan.error })); process.exit(2); }
   // Sequenziale e idempotente: un nuovo tentativo dopo un errore completa il record senza duplicarlo.
   for (const { sql, params } of plan.batch) d1(sql, params);
-  const row = d1(VERIFY_SQL, ['gmail', event.messageId])?.results?.[0];
+  const row = d1(VERIFY_SQL, ['gmail', canonicalMessageId(event)])?.results?.[0];
   const ok = row?.status === plan.expectedStatus && (plan.ids.requestId === null || row?.request_id === plan.ids.requestId);
   // Un evento già registrato prima (stesso ID) è un duplicato: nessuna nuova pratica.
-  console.log(JSON.stringify({ ok, messageId: event.messageId, requestId: row?.request_id || null, status: row?.status || 'unverified', expected: plan.expectedStatus,
+  console.log(JSON.stringify({ ok, messageId: canonicalMessageId(event), requestId: row?.request_id || null, status: row?.status || 'unverified', expected: plan.expectedStatus,
     kind: plan.kind || 'request', ...(reference ? { reference, replyLinked: plan.kind === 'client_reply', replyIssue: reply?.error || null } : {}),
     ...(ok ? await jarvisNote(event, plan, row) : {}) }));
   process.exit(ok ? 0 : 1);

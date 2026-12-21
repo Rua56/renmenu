@@ -185,6 +185,9 @@ describe('Percorso di approvazione nella API staging', () => {
       assert.equal(prepared.body.result.recipient, 'osteria@example.com');
       let approval = prepared.body.state.approvals[0];
       await action(db, 'markPreviewSent', { id: approval.id, revision: approval.revision });
+      const retry = await action(db, 'preparePreview', { draftId: draft.id, revision: draft.revision });
+      assert.equal(retry.body.result.referenceCode, prepared.body.result.referenceCode, 'retry stessa bozza: codice stabile');
+      assert.equal(retry.body.result.reused, true);
       db.prepare("UPDATE publication_approvals SET status='risposta_ricevuta',reply_from='osteria@example.com',reply_text='Grazie, ci sentiamo',reply_received_at='2026-10-02T10:00:00Z',revision=revision+1 WHERE id=?").bind(approval.id).run();
       approval = (await call(db, 'state')).body.approvals[0];
       assert.equal(approval.replyAssessment.suggestion, 'incerta');
@@ -209,6 +212,20 @@ describe('Percorso di approvazione nella API staging', () => {
       ['prezzo', 'Frico con polenta', '12,00', null], ['aggiungi', 'Terrano (calice)', '5,00', 2], ['aggiungi', 'Terrano (bottiglia)', '22,00', 2]]);
     assert.deepEqual(pick('Togliete il tagliere. Aggiungete la torta di mele a 5 euro'), [['rimuovi', 'Tagliere di salumi', null, null], ['aggiungi', 'Torta di mele', '5,00', 1]]);
     assert.deepEqual(pick('Approvo.'), []);
+    // Firma sulla stessa riga (pilota 2026-12-20): non è una modifica e non blocca la pratica.
+    for (const text of ['Approvo. Marco', 'Approvo! Marco', 'Approvo, Marco', 'Approvo.\nMarco', 'Va bene così. Marta Zorzut'])
+      assert.deepEqual(pick(text), [], text);
+    assert.deepEqual(pick('Approvo. Cambiate la foto. Marco').map((row) => row[0]), ['manuale']);
+    // Due modifiche coordinate in una frase (pilota): prezzo allo spritz, rimozione alla panna cotta.
+    const pilotMenu = { sezioni: [
+      { nome: { it: 'Dolci' }, voci: [{ nome: { it: 'Panna cotta ai frutti di bosco' }, prezzo: '5,50' }] },
+      { nome: { it: 'Bevande' }, voci: [{ nome: { it: 'Spritz' }, prezzo: '6,00' }] }] };
+    assert.deepEqual(proposeReplyChanges('Buongiorno, da domani lo spritz lo facciamo a 5 euro e la panna cotta non la facciamo più. Il resto resta uguale. Marco', pilotMenu)
+      .map((row) => [row.type, row.name, row.after ?? null]),
+      [['prezzo', 'Spritz', '5,00'], ['rimuovi', 'Panna cotta ai frutti di bosco', null], ['manuale', undefined, null]]);
+    // Frase ambigua con due piatti e un prezzo: mai assegnare il prezzo al nome più lungo.
+    const ambiguous = proposeReplyChanges('Lo spritz e la panna cotta costano 5 euro', pilotMenu);
+    assert.equal(ambiguous.some((row) => row.type === 'prezzo'), false);
     assert.equal(pick('Cambiate la foto')[0][0], 'manuale', 'nessuna modifica precisa: a mano');
     assert.equal(pick('Il frico costa 11,50')[0]?.[0], undefined, 'stesso prezzo: niente da proporre');
   });

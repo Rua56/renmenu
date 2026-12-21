@@ -576,7 +576,8 @@ export function createMissions(deps) {
   }
   async function queueOnlineEmail(db, env, { mission, request, draft, menu, qr }) {
     const to = String(request.client_email || '').trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || INTERNAL_MAIL.test(to)) return { queued: false, why: 'il locale non ha un’email' };
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { queued: false, why: 'il locale non ha un’email' };
+    if (INTERNAL_MAIL.test(to)) return { queued: false, why: `l’email registrata per il locale è un indirizzo interno/di prova (${to.toLowerCase()}), non quella di un cliente vero` };
     const approval = await getOne(db, 'SELECT id FROM publication_approvals WHERE draft_id=?', mission.draft_id);
     if (!approval) return { queued: false, why: 'approvazione non trovata' };
     const code = referenceCode(), stamp = now();
@@ -2030,7 +2031,7 @@ export function createMissions(deps) {
     const items = (menu.sezioni || []).reduce((t, section) => t + (section.voci || []).length, 0);
     const link = await peekUrl(db, env, draft.id);
     if (blockers.length) return { text: `Non posso ancora affidare «${request.client_name}»: ${blockers.slice(0, 3).join(' ')}\n\nGuarda la bozza: ${link}`, buttons: [['Mostrami la bozza', `peek:${draft.id}`]] };
-    const extras = allExtras(request.source_text, menu).filter((entry) => !entry.legend);
+    const extras = allExtras(request.source_text, menu).filter((entry) => !entry.legend && entry.type !== 'manuale');
     let english = 0, others = ''; try { const prov = JSON.parse(draft.provenance_json || '[]'); english = prov.filter((entry) => String(entry.path).endsWith('.en')).length;
       others = Object.entries({ de: 'tedesco', sl: 'sloveno', fr: 'francese', es: 'spagnolo' }).filter(([code]) => (menu.lingue || []).includes(code)).map(([code, name]) => `${name} (${prov.filter((entry) => String(entry.path).endsWith(`.${code}`)).length} testi)`).join(', '); } catch {}
     const lines = [`Riepilogo per affidare «${request.client_name}» (versione ${draft.revision}, ${items} voci).`, '',
@@ -2049,7 +2050,7 @@ export function createMissions(deps) {
     if (draft.revision !== revision) { const again = await entrustBrief(db, env, draftId); return { text: `La bozza è cambiata dopo il riepilogo che hai visto: non affido niente. Ecco quello aggiornato.\n\n${again.text}`, buttons: again.buttons }; }
     const request = await getOne(db, 'SELECT r.source_text,r.subject,c.email AS client_email,c.name AS client_name FROM requests r JOIN clients c ON c.id=r.client_id WHERE r.id=?', draft.request_id);
     let accept = [];
-    if (mode === 'x') { try { accept = allExtras(request.source_text, JSON.parse((await getOne(db, 'SELECT menu_json FROM drafts WHERE id=?', draftId)).menu_json)).filter((entry) => !entry.legend).map((entry) => entry.id); } catch { accept = []; } }
+    if (mode === 'x') { try { accept = allExtras(request.source_text, JSON.parse((await getOne(db, 'SELECT menu_json FROM drafts WHERE id=?', draftId)).menu_json)).filter((entry) => !entry.legend && entry.type !== 'manuale').map((entry) => entry.id); } catch { accept = []; } }
     const creativeEvidence = `SÌ di Riccardo su Telegram il ${romeDate()} al riepilogo dell’anteprima (grafica, foto e schede viste nella bozza, versione ${revision}).`;
     try { await entrust(db, env, { draftId, revision, accept, confirmation: 'AFFIDO A JARVIS', creativeEvidence }); }
     catch (error) { return { text: `Non riesco ad affidarla: ${String(error?.message || 'errore').slice(0, 220)}` }; }
