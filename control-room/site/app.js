@@ -1515,9 +1515,12 @@ function menuLink(client) {
   if (isDemoMode || !client?.menuId) return '';
   return client.menuId === 'trattoria-blanch' ? 'https://renmenu.com/blanch/' : `https://renmenu.com/menu/?m=${encodeURIComponent(client.menuId)}`;
 }
+const isDepublished = (client) => /\[menu depubblicato\b/i.test(String(client?.internalNotes || ''));
+const isTestLocale = (client) => /\b(prova|test|demo)\b/i.test(`${client?.name || ''} ${String(client?.menuId || '').replaceAll('-', ' ')}`) || isDepublished(client);
 function localeLook(client) {
   const waiting = allPratiche().some((info) => info.request.clientId === client.id && info.group === 'decidere');
   if (waiting) return { dot: 'am', note: 'Aspetta una tua decisione' };
+  if (isDepublished(client) && !client.menuId) return { dot: 'off', note: 'Menu depubblicato' };
   return client.menuId ? { dot: 'ok', note: 'Menu online' } : { dot: 'off', note: 'Menu non ancora online' };
 }
 function renderLocali() {
@@ -1540,9 +1543,9 @@ function renderLocale() {
   return `<div class="view-wrap dossier"><button class="back-bar" type="button" data-route="locali">← Locali</button>
     <header class="dossier-head s-${escapeHtml(venue?.state || 'nuovo')}"><p class="eyebrow">DOSSIER · LOCALE</p><h1>${escapeHtml(client.name)}</h1><p class="dossier-state">${escapeHtml(VENUE_STATE[venue?.state] || 'Senza menu')}</p><p class="jarvis-line"><b>JARVIS ›</b> ${escapeHtml(localeSummary(client, infos))}</p></header>
     ${map}
-    <div class="facts">${fact('Piano', PLAN_RULES[client.plan]?.label || 'Da definire')}${fact('Menu', client.menuId ? 'Online' : 'Non ancora online')}${fact(client.renewalAt ? 'Rinnovo' : 'Prova fino al', date ? new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium' }).format(new Date(date)) : '—')}${fact('Email', client.email || 'Non registrata')}</div>
+    <div class="facts">${fact('Piano', PLAN_RULES[client.plan]?.label || 'Da definire')}${fact('Menu', client.menuId ? 'Online' : isDepublished(client) ? 'Depubblicato' : 'Non ancora online')}${fact(client.renewalAt ? 'Rinnovo' : 'Prova fino al', date ? new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium' }).format(new Date(date)) : '—')}${fact('Email', client.email || 'Non registrata')}</div>
     <p class="lab">PRATICHE</p><div class="oggi-cards">${infos.length ? infos.map(praticaCard).join('') : empty('Nessuna pratica per questo locale.')}</div>
-    <div class="acts">${link ? `<a class="button secondary" href="${escapeHtml(link)}" target="_blank" rel="noopener">Apri il menu</a>` : ''}<button class="button secondary" type="button" data-select-client="${escapeHtml(client.id)}" data-route="clienti">Scheda completa</button></div></div>`;
+    <div class="acts">${link ? `<a class="button secondary" href="${escapeHtml(link)}" target="_blank" rel="noopener">Apri il menu</a>` : ''}${client.menuId ? `<button class="button secondary" type="button" data-action="depublish-menu" data-client="${escapeHtml(client.id)}">Depubblica menu</button>` : ''}${isTestLocale(client) ? `<button class="button secondary" type="button" data-action="delete-test-client" data-client="${escapeHtml(client.id)}">Elimina locale di prova</button>` : ''}<button class="button secondary" type="button" data-select-client="${escapeHtml(client.id)}" data-route="clienti">Scheda completa</button></div></div>`;
 }
 const VENUE_STATE = { decide: 'Aspetta una tua decisione', online: 'Menu online', lavoro: 'Pratica in corso', nuovo: 'Senza menu' };
 // Una frase di Jarvis che riassume il locale, come in un dossier.
@@ -1552,6 +1555,7 @@ function localeSummary(client, infos) {
   const open = infos.filter((info) => info.group !== 'chiuse');
   if (decide.length) return `${name} aspetta una tua decisione: ${decide[0].headline.toLowerCase()}${decide.length > 1 ? `, e ${decide.length === 2 ? 'un’altra pratica' : `altre ${decide.length - 1} pratiche`}` : ''}.`;
   if (open.length) return `Sto lavorando su ${open.length === 1 ? 'una pratica' : `${open.length} pratiche`} di ${name}: ${open[0].headline.toLowerCase()}.`;
+  if (isDepublished(client) && !client.menuId) return `Il menu di ${name} è depubblicato: il QR non mostra più niente.`;
   if (client.menuId) return `Il menu di ${name} è online e non c’è niente da fare.`;
   return `Per ${name} non c’è ancora nessuna pratica aperta.`;
 }
@@ -2078,6 +2082,27 @@ async function handleClick(event) {
       return;
     }
     await doAction('githubVerifyPublication', { draftId: draft.id, revision: draft.revision, requestRevision: request.revision, confirmation: 'CONFERMO VERIFICA PUBBLICAZIONE' }, 'Menu online e verificato.');
+    return;
+  }
+  if (action === 'depublish-menu') {
+    const client = state.clients.find((c) => c.id === trigger.dataset.client);
+    if (!client?.menuId) return;
+    const test = isTestLocale(client);
+    openConfirmation({ title: test ? 'Depubblica menu di prova' : 'Depubblica cliente reale',
+      copy: test ? `Tolgo dal sito il menu ${client.menuId} di «${client.name}»: il QR smetterà di mostrare il menu. Poi potrai eliminare la scheda.` : `ATTENZIONE: «${client.name}» non è un locale di prova. Depubblicare ${client.menuId} farà smettere di funzionare il suo QR.`,
+      phrase: test ? 'DEPUBBLICA MENU' : 'DEPUBBLICA CLIENTE REALE', button: 'Depubblica', type: 'depublishMenu',
+      payload: { clientId: client.id, confirmation: 'DEPUBBLICA MENU', ...(test ? {} : { strongConfirmation: 'DEPUBBLICA CLIENTE REALE' }) },
+      success: 'Menu depubblicato e verificato assente su main.' });
+    return;
+  }
+  if (action === 'delete-test-client') {
+    const client = state.clients.find((c) => c.id === trigger.dataset.client);
+    if (!client) return;
+    if (!confirm(`Elimino il locale di prova «${client.name}» con pratiche chiuse, bozze e file? Se il menu risulta ancora online su GitHub, Jarvis bloccherà l'eliminazione. Non si può annullare.`)) return;
+    const requests = state.requests.filter((r) => r.clientId === client.id);
+    for (const request of requests) await doAction('deleteRequest', { requestId: request.id, retired: true, confirmation: 'ELIMINA PRATICA' }, 'Pratica di prova eliminata.');
+    if (state.clients.some((c) => c.id === client.id)) await doAction('deleteRequest', { clientId: client.id, retired: true, confirmation: 'ELIMINA PRATICA' }, 'Locale di prova eliminato.');
+    navigate('locali');
     return;
   }
   if (action === 'open-confirm') {

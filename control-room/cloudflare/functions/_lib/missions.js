@@ -5,7 +5,7 @@ import { notesSummary } from './notes.js';
 // controllato la bozza. Jarvis porta la pratica fino alla pubblicazione usando le stesse
 // operazioni (con gli stessi controlli) dell'interfaccia, con «jarvis» come autore nel registro.
 // Si ferma e chiede a Riccardo quando qualcosa non è chiaro; pubblica solo dopo il suo SÌ.
-import { RETIRED_MENUS, deletionPlan } from './delete-request.js';
+import { RETIRED_MENUS, deletionPlan, isTestClient, menuOnlineState, wasDepublished } from './delete-request.js';
 import { missingPriceNames, reviewIssues } from './editorial.js';
 import { allExtras } from './extras.js';
 import { assessReply, proposeReplyChanges, referenceCode, sha256Hex, stripQuoted } from './approvals.js';
@@ -865,9 +865,16 @@ export function createMissions(deps) {
       await sendTg(db, env, chat, (await runTestClean(db, env)).text, null, deps.fetchImpl);
       return;
     }
+    if (verb === 'dep' || verb === 'dep2' || verb === 'depno') {
+      const outcome = verb === 'depno' ? { text: 'Va bene, non depubblico niente.' } : await runDepublish(db, env, missionId, verb === 'dep2');
+      await ack(verb === 'depno' ? 'Non depubblico' : 'Depubblico');
+      await clear();
+      await sendTg(db, env, chat, outcome.text, outcome.buttons || null, deps.fetchImpl, { stacked: true });
+      return;
+    }
     if (['del', 'delc', 'dela', 'delq', 'delno'].includes(verb)) {
       // del: una pratica · delc: un cliente senza pratiche · dela: tutte le pratiche aperte di un cliente · delq: scegli fra le pratiche di un cliente
-      const outcome = verb === 'delno' ? { text: 'Va bene, non elimino niente.' } : verb === 'delq' ? await deleteOffer(db, missionId, '')
+      const outcome = verb === 'delno' ? { text: 'Va bene, non elimino niente.' } : verb === 'delq' ? await deleteOffer(db, env, missionId, '')
         : verb === 'dela' ? await runDeleteAll(db, env, missionId) : await runDelete(db, env, verb === 'del' ? { requestId: missionId } : { clientId: missionId });
       await ack(verb === 'delno' ? 'Non elimino' : verb === 'delq' ? 'Ecco le pratiche' : 'Fatto');
       await clear();
@@ -945,7 +952,8 @@ export function createMissions(deps) {
     const guarded = await guardTurn(db, text);
     if (guarded) { await sendTg(db, env, chat, guarded, null, deps.fetchImpl); return; }
     // «togli i locali di prova»: elenco e pulsante di conferma.
-    if (TEST_CLEAN.test(text)) { const offer = await testCleanOffer(db); await sendTg(db, env, chat, offer.text, offer.buttons || null, deps.fetchImpl, { stacked: true }); return; }
+    if (DEPUBLISH.test(text)) { const offer = await depublishOffer(db, env, text); await sendTg(db, env, chat, offer.text, offer.buttons || null, deps.fetchImpl, { stacked: true }); return; }
+    if (TEST_CLEAN.test(text)) { const offer = await testCleanOffer(db, env); await sendTg(db, env, chat, offer.text, offer.buttons || null, deps.fetchImpl, { stacked: true }); return; }
     // «il numero di Trattoria Blanch è 333…»: telefono sulla scheda cliente.
     // «è un privato, ignoralo» / «è un locale»: risposta a parole all'avviso di un numero WhatsApp sconosciuto.
     const contact = await contactTurn(db, env, text);
@@ -1210,7 +1218,8 @@ export function createMissions(deps) {
     if (planned) { await reply(db, env, chat, `«${heard.text.trim()}»\n\n${planned}`, true); return; }
     const guarded = await guardTurn(db, heard.text);
     if (guarded) { await reply(db, env, chat, `«${heard.text.trim()}»\n\n${guarded}`, true); return; }
-    if (TEST_CLEAN.test(heard.text)) { const offer = await testCleanOffer(db); await sendTg(db, env, chat, `«${heard.text.trim()}»\n\n${offer.text}`, offer.buttons || null, deps.fetchImpl, { stacked: true }); return; }
+    if (DEPUBLISH.test(heard.text)) { const offer = await depublishOffer(db, env, heard.text); await sendTg(db, env, chat, `«${heard.text.trim()}»\n\n${offer.text}`, offer.buttons || null, deps.fetchImpl, { stacked: true }); return; }
+    if (TEST_CLEAN.test(heard.text)) { const offer = await testCleanOffer(db, env); await sendTg(db, env, chat, `«${heard.text.trim()}»\n\n${offer.text}`, offer.buttons || null, deps.fetchImpl, { stacked: true }); return; }
     const contact = await contactTurn(db, env, heard.text);
     if (contact) { await sendTg(db, env, chat, `«${heard.text.trim()}»\n\n${contact.text}`, contact.buttons || null, deps.fetchImpl, { stacked: true }); return; }
     const phoned = await clientPhoneTurn(db, heard.text, env);
@@ -1323,7 +1332,7 @@ export function createMissions(deps) {
     // Risposta breve a «quale elimino?»: resta nell'eliminazione, senza passare dal modello che la scambia per altro.
     if (fresh && pending.kind === 'delete' && said0.trim().split(/\s+/).length <= 6) {
       if (/^\s*(no|niente|nessuna|lascia(?:\s+stare)?|annulla|stop|basta)\b/i.test(said0)) { await answer('Va bene, non elimino niente.', null, { keep: false }); return; }
-      const asked = pending.clientId ? await deleteOffer(db, pending.clientId, said0) : await voiceDelete(db, env, said0, await readClues(db, said0), said0);
+      const asked = pending.clientId ? await deleteOffer(db, env, pending.clientId, said0) : await voiceDelete(db, env, said0, await readClues(db, said0), said0);
       await answer(asked.text, asked.buttons || null, { keep: false, pending: asked.pending || null }); return;
     }
     const planned = intent.intent === 'crea_pratica' ? null : await planForFocus(db, utterance, intent.locale);
@@ -1344,6 +1353,7 @@ export function createMissions(deps) {
     }
     if (intent.intent === 'affida_pratica') { const asked = await voiceEntrust(db, env, intent.locale, clues, utterance); await answer(asked.text, asked.buttons || null, { keep: asked.keep === true }); return; }
     if (intent.intent === 'cambia_piano') { const asked = await voicePlan(db, intent.locale, clues, utterance); await answer(asked.text, asked.buttons || null, { keep: asked.keep === true }); return; }
+    if (intent.intent === 'depubblica_menu') { const asked = await depublishOffer(db, env, utterance); await answer(asked.text, asked.buttons || null, { keep: false }); return; }
     if (intent.intent === 'cancella_pratica') { const asked = await voiceDelete(db, env, intent.locale, clues, utterance); await answer(asked.text, asked.buttons || null, { keep: asked.keep === true, pending: asked.pending || null }); return; }
     if (intent.intent === 'stato') { const report = await statusReport(db, env, intent.dettaglio || (/\b(dettagli\w*|complet\w*|report|resoconto|riepilogo|tutto)\b/i.test(said0) ? 'completo' : /buone\s+notizie|novit/i.test(said0) ? 'buone_notizie' : 'breve')); await answer(report.text, report.buttons || null, { keep: false }); return; }
     if (intent.intent === 'anteprima') { const shown = await voiceShowPreview(db, env, intent.locale, clues, utterance); await answer(shown.text, shown.buttons || null, { keep: shown.keep }); return; }
@@ -1715,19 +1725,55 @@ export function createMissions(deps) {
   }
   // ——— Locali di prova con il menu già tolto dal sito: Jarvis li elenca, Riccardo conferma col pulsante, poi li cancella del tutto ———
   const TEST_CLEAN = /^\s*(?:jarvis[\s,!.]*)?(?:togli|cancella|elimina|rimuovi)\s+(?:tutti\s+)?(?:i\s+)?(?:locali|clienti)\s+di\s+prova\s*[.!]*$/i;
-  async function testClients(db) {
-    const all = await rows(db, "SELECT c.id,c.name,c.menu_id,(SELECT COUNT(*) FROM requests r WHERE r.client_id=c.id) AS n FROM clients c WHERE c.menu_id IS NOT NULL AND c.menu_id<>'' ORDER BY c.name").catch(() => []);
-    return all.filter((c) => RETIRED_MENUS.has(c.menu_id));
+  const DEPUBLISH = /^\s*(?:jarvis[\s,!.]*)?(?:depubblica|togli\s+dal\s+sito|rimuovi\s+dal\s+sito|elimina\s+dal\s+sito)\s+(?:il\s+)?menu\b/i;
+  async function depublishOffer(db, env, text) {
+    const clients = await rows(db, 'SELECT id,name,menu_id,menu_url,internal_notes FROM clients ORDER BY updated_at DESC LIMIT 300').catch(() => []);
+    const clues = await readClues(db, text);
+    const found = clues.locales.length === 1 ? clients.find((c) => c.id === clues.locales[0].id) : null;
+    const client = found || (clients.filter((c) => c.menu_id && isTestClient(c)).length === 1 && /\bprova\b/i.test(text) ? clients.find((c) => c.menu_id && isTestClient(c)) : null);
+    if (!client) return { text: 'Di quale locale depubblico il menu, Riccardo? Dimmi il nome esatto.' };
+    if (!client.menu_id) return { text: `«${client.name}» non ha un menu online da depubblicare.` };
+    const online = await menuOnlineState(env, client);
+    if (online === false) return { text: `Il menu di «${client.name}» risulta già depubblicato: il file non è più su main. Ora puoi eliminarmi la scheda cliente.`,
+      buttons: [[`SÌ, elimina cliente «${String(client.name).slice(0, 32)}»`, `delc:${client.id}`], ['No, tienilo', 'delno:x']] };
+    if (online === null) return { text: `Non riesco a verificare su GitHub lo stato del menu di «${client.name}»: per sicurezza non depubblico niente finché GitHub non risponde.` };
+    const test = isTestClient(client);
+    return { text: test
+      ? `Depubblico il menu di prova di «${client.name}» (${client.menu_id})? Tolgo il file dal sito: il QR smetterà di mostrare il menu. Poi potrai eliminare anche la scheda cliente.`
+      : `ATTENZIONE: «${client.name}» non risulta un locale di prova. Depubblicare il menu (${client.menu_id}) farà smettere di funzionare il suo QR. Confermi davvero?`,
+      buttons: [[test ? 'SÌ, depubblica il menu di prova' : 'SÌ, depubblica cliente reale', `${test ? 'dep' : 'dep2'}:${client.id}`], ['No, tienilo online', 'depno:x']] };
   }
-  async function testCleanOffer(db) {
-    const list = await testClients(db);
+  async function runDepublish(db, env, clientId, strong = false) {
+    const client = await getOne(db, 'SELECT id,name,menu_id,internal_notes FROM clients WHERE id=?', clientId);
+    if (!client) return { text: 'Quel cliente non c’è più.' };
+    if (!client.menu_id) return { text: `«${client.name}» non ha un menu online da depubblicare.` };
+    if (!isTestClient(client) && !strong) return { text: `«${client.name}» non è un locale di prova: serve la conferma rafforzata.` };
+    try {
+      const out = (await action(jarvisDb(db), 'depublishMenu', { clientId: client.id, confirmation: 'DEPUBBLICA MENU', ...(strong ? { strongConfirmation: 'DEPUBBLICA CLIENTE REALE' } : {}) }, env)).result;
+      return { text: `Fatto, Riccardo: menu di «${client.name}» depubblicato${out.pr?.number ? ` con PR #${out.pr.number}` : ''} e verificato assente su main. Il QR non mostra più il menu. Vuoi eliminare anche la scheda cliente e le sue pratiche chiuse?`,
+        buttons: [[`SÌ, elimina tutto «${String(client.name).slice(0, 30)}»`, `dela:${client.id}`], ['No, tienila', 'delno:x']] };
+    } catch (error) {
+      return { text: `Non sono riuscito a depubblicare «${client.name}»: ${String(error?.message || 'errore').slice(0, 220)}` };
+    }
+  }
+  async function testClients(db, env = null) {
+    const all = await rows(db, "SELECT c.id,c.name,c.menu_id,c.menu_url,c.internal_notes,(SELECT COUNT(*) FROM requests r WHERE r.client_id=c.id) AS n FROM clients c ORDER BY c.name").catch(() => []);
+    const out = [];
+    for (const c of all) {
+      if (!isTestClient(c)) continue;
+      if (!c.menu_id || await menuOnlineState(env, c) === false) out.push(c);
+    }
+    return out;
+  }
+  async function testCleanOffer(db, env = null) {
+    const list = await testClients(db, env);
     if (!list.length) return { text: 'Non ci sono più locali di prova da cancellare, Riccardo.' };
     const cases = list.reduce((t, c) => t + Number(c.n || 0), 0);
     return { text: `Locali di prova con il menu già tolto dal sito:\n${list.map((c) => `• ${c.name} (${c.n} ${Number(c.n) === 1 ? 'pratica' : 'pratiche'})`).join('\n')}\n\nVuoi che li cancelli del tutto, con ${cases} pratiche, bozze e file? Gli altri clienti restano. Non si può annullare.`,
       buttons: [[`SÌ, cancella ${list.length === 1 ? 'il locale' : `i ${list.length} locali`} di prova`, 'delt:all'], ['No, tienili', 'delno:x']] };
   }
   async function runTestClean(db, env) {
-    const list = await testClients(db);
+    const list = await testClients(db, env);
     if (!list.length) return { text: 'Non ci sono più locali di prova da cancellare.' };
     const done = [], kept = [];
     for (const client of list) {
@@ -2074,7 +2120,7 @@ export function createMissions(deps) {
         buttons: [...owners.slice(0, 8).map((o) => [`${String(o.name).slice(0, 40)}${o.n > 1 ? ` (${o.n} pratiche)` : ''}`, `delq:${o.id}`]), ['Nessuna', 'delno:x']] };
     }
     if (ids.length > 1) return { text: `Ci sono più clienti simili: ${ids.map((id) => `«${clients.find((c) => c.id === id)?.name}»`).join(', ')}. Quale elimino?` };
-    return deleteOffer(db, ids[0], utterance);
+    return deleteOffer(db, env, ids[0], utterance);
   }
   // «Passa il Tralcio a Premium»: Jarvis chiede conferma col pulsante, poi cambia il piano del locale e delle sue pratiche aperte.
   async function voicePlan(db, spokenVenue, clues, utterance) {
@@ -2105,10 +2151,11 @@ export function createMissions(deps) {
   const TITLE_SKIP = new Set(['elimina', 'eliminala', 'eliminale', 'cancella', 'cancellala', 'cancellale', 'pratica', 'pratiche', 'quella', 'quelle', 'menu', 'nuovo', 'nuova', 'della', 'delle', 'per', 'con', 'jarvis']);
   // Pratiche aperte di un cliente: una sola → conferma; più d'una → le distingue con le parole del titolo,
   // «la prima/seconda», oppure «tutte/entrambe»; se resta il dubbio, un pulsante per pratica più «tutte».
-  async function deleteOffer(db, clientId, utterance) {
-    const client = await getOne(db, 'SELECT id,name,menu_id FROM clients WHERE id=?', clientId);
+  async function deleteOffer(db, env, clientId, utterance) {
+    const client = await getOne(db, 'SELECT id,name,menu_id,menu_url,internal_notes FROM clients WHERE id=?', clientId);
     if (!client) return { text: 'Quel cliente non c’è più.' };
-    const requests = await rows(db, "SELECT id,subject,status,created_at FROM requests WHERE client_id=? AND (status<>'completata' OR ?=1) ORDER BY created_at ASC", client.id, RETIRED_MENUS.has(client.menu_id) ? 1 : 0).catch(() => []);
+    const includeClosed = isTestClient(client) && await menuOnlineState(env, client) === false;
+    const requests = await rows(db, "SELECT id,subject,status,created_at FROM requests WHERE client_id=? AND (status<>'completata' OR ?=1) ORDER BY created_at ASC", client.id, includeClosed ? 1 : 0).catch(() => []);
     const said = String(utterance || '').split('\n').at(-1);
     let chosen = requests;
     if (requests.length > 1 && !ALL_WORDS.test(said)) {
@@ -2124,14 +2171,14 @@ export function createMissions(deps) {
         buttons: [...requests.slice(0, 6).map((r, i) => [`Elimina la ${i + 1}: «${String(r.subject).slice(0, 28)}» del ${when(r.created_at)}`, `del:${r.id}`]), [`Elimina tutte e ${requests.length}`, `dela:${client.id}`], ['Nessuna', 'delno:x']] };
     }
     if (chosen.length > 1) {
-      const plans = await Promise.all(chosen.map((r) => deletionPlan(db, { getOne, rows }, { requestId: r.id })));
+      const plans = await Promise.all(chosen.map((r) => deletionPlan(db, { getOne, rows }, { requestId: r.id, env })));
       const blocked = plans.filter((p) => !p.ok);
       const files = plans.reduce((t, p) => t + (p.ok ? p.materials.length : 0), 0);
       return { text: `Vuoi che elimini tutte le ${chosen.length} pratiche aperte di «${client.name}» (${chosen.map((r) => `«${r.subject}»`).join(', ')})?${files ? ` Cancello anche ${files} ${files === 1 ? 'file caricato' : 'file caricati'}.` : ''}${blocked.length ? ` ${blocked.length === 1 ? 'Una resta' : `${blocked.length} restano`}: ${blocked[0].blockers[0]}` : ''}\n\nNon si può annullare. Il registro delle azioni resta.`,
         buttons: [[`SÌ, elimina tutte e ${chosen.length}`, `dela:${client.id}`], ['No, tienile', 'delno:x']] };
     }
     const target = chosen[0] ? { requestId: chosen[0].id } : { clientId: client.id };
-    const plan = await deletionPlan(db, { getOne, rows }, target);
+    const plan = await deletionPlan(db, { getOne, rows }, { ...target, env });
     const label = plan.request?.subject || `cliente «${client.name}»`;
     if (!plan.ok) return { text: `Non elimino «${label}»: ${plan.blockers[0]}` };
     const parts = [];
@@ -2142,7 +2189,7 @@ export function createMissions(deps) {
       buttons: [['SÌ, elimina', `${plan.request ? 'del' : 'delc'}:${plan.request?.id || client.id}`], ['No, tienila', 'delno:x']] };
   }
   async function deleteOne(db, env, target) {
-    const plan = await deletionPlan(db, { getOne, rows }, target);
+    const plan = await deletionPlan(db, { getOne, rows }, { ...target, env });
     const label = plan.request?.subject || `cliente «${plan.client?.name}»`;
     if (!plan.ok) return { ok: false, plan, label, why: plan.blockers[0] };
     try { await action(jarvisDb(db), 'deleteRequest', { ...target, confirmation: 'ELIMINA PRATICA' }, env); }
@@ -2164,10 +2211,14 @@ export function createMissions(deps) {
   }
   // «Elimina tutte»: una pratica alla volta, con gli stessi controlli; l'ultima porta via anche il cliente se non resta altro.
   async function runDeleteAll(db, env, clientId) {
-    const client = await getOne(db, 'SELECT id,name,menu_id FROM clients WHERE id=?', clientId);
+    const client = await getOne(db, 'SELECT id,name,menu_id,menu_url,internal_notes FROM clients WHERE id=?', clientId);
     if (!client) return { text: 'Quel cliente non c’è più: niente da eliminare.' };
-    const open = await rows(db, "SELECT id FROM requests WHERE client_id=? AND (status<>'completata' OR ?=1) ORDER BY created_at ASC", clientId, RETIRED_MENUS.has(client.menu_id) ? 1 : 0).catch(() => []);
-    if (!open.length) return { text: `«${client.name}» non ha pratiche aperte.` };
+    const includeClosed = isTestClient(client) && await menuOnlineState(env, client) === false;
+    const open = await rows(db, "SELECT id FROM requests WHERE client_id=? AND (status<>'completata' OR ?=1) ORDER BY created_at ASC", clientId, includeClosed ? 1 : 0).catch(() => []);
+    if (!open.length) {
+      const done = await deleteOne(db, env, { clientId });
+      return { text: done.ok ? `Fatto, Riccardo: ho eliminato il cliente «${client.name}».` : `Non elimino «${client.name}»: ${done.why}` };
+    }
     const results = [];
     for (const r of open) results.push(await deleteOne(db, env, { requestId: r.id }));
     const ok = results.filter((r) => r.ok), kept = results.filter((r) => !r.ok);

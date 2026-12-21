@@ -5,7 +5,7 @@
 import { fixTypos } from './typos.js';
 
 // Parole dei comandi: con un refuso («agiungi», «toglii», «pubblca», «copreto») valgono lo stesso.
-const COMMAND_WORDS = ['aggiungi', 'aggiungere', 'togli', 'togliere', 'rimuovi', 'elimina', 'cambia', 'cambiare', 'modifica', 'modificare', 'sostituisci', 'inserisci', 'metti', 'mettere', 'alza', 'abbassa', 'aumenta', 'prezzo', 'prezzi', 'costa', 'coperto', 'telefono', 'numero', 'orari', 'orario', 'aperti', 'chiusi', 'instagram', 'facebook', 'pubblica', 'pubblicare', 'ricorda', 'ricordati', 'memorizza', 'annota', 'esaurito', 'finito', 'terminato', 'disponibile', 'tema', 'colori', 'grafica', 'pratica', 'cliente', 'nuovo', 'nuova', 'crea', 'registra'];
+const COMMAND_WORDS = ['aggiungi', 'aggiungere', 'togli', 'togliere', 'rimuovi', 'elimina', 'cambia', 'cambiare', 'modifica', 'modificare', 'sostituisci', 'inserisci', 'metti', 'mettere', 'alza', 'abbassa', 'aumenta', 'prezzo', 'prezzi', 'costa', 'coperto', 'telefono', 'numero', 'orari', 'orario', 'aperti', 'chiusi', 'instagram', 'facebook', 'pubblica', 'pubblicare', 'depubblica', 'depubblicare', 'ricorda', 'ricordati', 'memorizza', 'annota', 'esaurito', 'finito', 'terminato', 'disponibile', 'tema', 'colori', 'grafica', 'pratica', 'cliente', 'nuovo', 'nuova', 'crea', 'registra'];
 
 const STOP = new Set(['con', 'alla', 'alle', 'allo', 'agli', 'dal', 'della', 'delle', 'dello', 'degli', 'del', 'nel', 'nella', 'sul', 'sulla', 'una', 'uno', 'gli', 'per', 'tra', 'fra', 'che', 'locale', 'ristorante', 'bar', 'osteria', 'trattoria', 'pizzeria', 'menu']);
 
@@ -81,6 +81,7 @@ const RX = {
   ricorda: /\b(ricorda\w*\s+che|memorizz\w*|segna\w*\s+che|segnat\w*|annota\w*|tieni\s+a\s+mente|prendi\s+nota)\b/,
   crea: /\b(crea\w*|apri\w*|nuov[ao]|registra\w*|inizia\w*|serve|servirebbe)\b.*\b(pratica|cliente|menu|locale)\b/,
   modifica: /\b(\d+(?:[.,]\d+)?|euro|€|(?:uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|tredici|quattordici|quindici|sedici|diciassette|diciotto|diciannove|venti\w*|trenta\w*|quaranta\w*|cinquanta)|alz\w*|port\w*\s+a|prezz\w*|cost\w*|aument\w*|abbass\w*|scont\w*|togli\w*|tolg\w*|rimuov\w*|elimin\w*|aggiung\w*|inserisc\w*|metti\w*|cambi\w*|modific\w*|sostitu\w*|coperto|tema|temi|color\w*|grafica|telefon\w*|numero|orari\w*|apert\w*|chius\w*|instagram|facebook|finit\w*|esaurit\w*|terminat\w*|non\b[a-z ]{0,30}\bpiu)\b/,
+  depubblica: /\b(depubblic\w*|togli\w*\s+dal\s+sito|rimuov\w*\s+dal\s+sito|elimin\w*\s+dal\s+sito)\b.*\bmenu\b/,
   cancella: /\b(elimin\w*|cancell\w*|butta\w*|rimuov\w*|togli\w*)\b.*\b(pratica|pratiche|cliente|clienti)\b/,
   affida: /\b(affid\w+|approva\s+e\s+affida)\b|\b(manda\w*|invia\w*|spedisci)\b.*\banteprima\b.*\b(cliente|locale|al|alla|allo|ai|a)\b/,
   piano: /\b(piano|abbonamento)\b.*\b(standard|annuale|premium)\b|\b(pass\w*|cambi\w*|mett\w*|port\w*)\b.*\b(a|al|in|sul)\s+(?:piano\s+)?(standard|annuale|premium)\b/,
@@ -104,6 +105,7 @@ export function guessIntent(text, { locales = [], dishes = [] } = {}) {
   // Li decide il modello (risposta), le parole chiave non li trasformano in modifiche.
   if (/\b(?:sollecit\w*|ricordagli|ricordale)\b|\b(?:manda\w*|invia\w*|scriv\w*)\s+(?:un\s+)?(?:messaggio|mail|email|whatsapp)\b/.test(t)) return { intent: 'risposta', locale: venue };
   if (RX.affida.test(t)) return { intent: 'affida_pratica', locale: venue };
+  if (RX.depubblica.test(t)) return { intent: 'depubblica_menu', locale: venue };
   if (RX.cancella.test(t) && !dishes.length) return { intent: 'cancella_pratica', locale: venue };
   if (RX.piano.test(t) && !dishes.length && !RX.crea.test(t)) return { intent: 'cambia_piano', locale: venue };
   if (RX.anteprima.test(t)) return { intent: 'anteprima', locale: venue };
