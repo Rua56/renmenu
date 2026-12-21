@@ -54,14 +54,22 @@ export function templateReply(ctx = {}, facts = replyFacts(ctx)) {
 
 const digits = (value) => new Set(String(value || '').match(/\d+/g) || []);
 /** Tiene la risposta del modello solo se è breve e non aggiunge numeri, date o link che nessuno ha detto. */
-export function groundReply(text, { facts = [], message = '', instruction = '', menuUrl = '', channel = 'whatsapp' } = {}) {
+export function groundReply(text, { facts = [], message = '', instruction = '', menuUrl = '', channel = 'whatsapp', clientName = '' } = {}) {
   let out = String(text || '').replace(/\r/g, '').trim();
   if (out.length < 10 || out.length > 900) return null;
   const urls = out.match(/https?:\/\/\S+/g) || [];
   if (urls.some((u) => !menuUrl || !u.startsWith(menuUrl))) return null;
   const allowed = new Set([...digits(facts.join(' ')), ...digits(message), ...digits(instruction), ...digits(menuUrl)]);
   if ([...digits(out.replace(/https?:\/\/\S+/g, ''))].some((d) => !allowed.has(d))) return null;
-  if (channel === 'email' && !/RenMenu\s*$/.test(out)) out = `${out}\n\nRiccardo · RenMenu`;
+  if (channel === 'email') {
+    // Firma deterministica: via eventuali firme finali del modello (anche col nome del locale),
+    // resta sempre e solo «Riccardo · RenMenu».
+    const venue = String(clientName || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const signatureLine = new RegExp(`^(?:riccardo\\s*[·\\-–—]?\\s*)?renmenu$|^riccardo$${venue ? `|^${venue}(?:\\s*[·\\-–—]\\s*(?:riccardo\\s*[·\\-–—]?\\s*)?renmenu)?$` : ''}`, 'i');
+    const lines = out.split(/\n/).map((line) => line.trimEnd());
+    while (lines.length && (!lines.at(-1).trim() || signatureLine.test(lines.at(-1).trim()))) lines.pop();
+    out = `${lines.join('\n').trim()}\n\nRiccardo · RenMenu`;
+  }
   return out;
 }
 
@@ -105,7 +113,7 @@ export async function draftClientReply({ gemini = null, ai = null } = {}, ctx = 
     ...(previous ? [`RISPOSTA PRECEDENTE:\n«${clip(previous, 900)}»`] : []),
     ...(instruction ? [`INDICAZIONE DI RICCARDO:\n«${clip(instruction, 600)}»`] : [])
   ].join('\n\n');
-  const grounding = { facts, message: ctx.message, instruction, menuUrl: ctx.menuUrl || '', channel: ctx.channel };
+  const grounding = { facts, message: ctx.message, instruction, menuUrl: ctx.menuUrl || '', channel: ctx.channel, clientName: ctx.clientName || '' };
   const fromGemini = await geminiJson(gemini, { system: SYSTEM, user, validate: valid, deadlineMs: timeoutMs, perModelMs: Math.min(10_000, timeoutMs), maxOutputTokens: 500 }).catch(() => null);
   const first = fromGemini ? groundReply(fromGemini.risposta, grounding) : null;
   if (first) return { text: first, model: fromGemini.modelName || 'gemini' };

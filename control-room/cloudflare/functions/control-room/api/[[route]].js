@@ -370,6 +370,12 @@ async function runAutopilotInner(db, env) {
           }
         }
         preview.notes = await draftNotes(db, request.id);
+        // Conteggio vero dalla bozza creata (foto/allegati inclusi), non dal solo testo email.
+        try {
+          const made = await getOne(db, 'SELECT menu_json FROM drafts WHERE request_id=?', request.id);
+          const menu = JSON.parse(made?.menu_json || '{}');
+          preview.items = (menu.sezioni || []).reduce((total, section) => total + (section.voci || []).length, 0);
+        } catch { /* resta il conteggio dal testo */ }
         preview.prep = await enrollAutoPrep(db, request.id).catch(() => false);
       }
     } catch (error) {
@@ -1321,6 +1327,12 @@ async function action(db, type, input, env = {}) {
     const sha = await sha256Hex(draft.menu_json);
     const existing = await getOne(db, 'SELECT * FROM publication_approvals WHERE draft_id=?', draftId);
     assert(!(existing?.status === 'approvata_cliente' && existing.snapshot_sha === sha), 'Il cliente ha già approvato questa versione: non serve una nuova anteprima.', 409);
+    // Stessa bozza, stesso destinatario, anteprima già preparata/inviata: il codice resta quello
+    // nell'email del locale. Rigenerarlo per un retry renderebbe la sua risposta non collegabile.
+    if (existing && existing.snapshot_sha === sha && String(existing.recipient || '').toLowerCase() === recipient
+      && ['anteprima_pronta', 'anteprima_inviata', 'risposta_ricevuta'].includes(existing.status)) {
+      result = { referenceCode: existing.reference_code, previewUrl: existing.preview_url, subject: existing.email_subject, body: existing.email_body, recipient, reused: true };
+    } else {
     const code = referenceCode(), url = previewUrl(menu, 'it'), email = previewEmail({ menu, code, url }), stamp = now();
     const write = existing
       ? db.prepare(`UPDATE publication_approvals SET reference_code=?,snapshot_sha=?,status='anteprima_pronta',recipient=?,preview_url=?,email_subject=?,email_body=?,prepared_at=?,
@@ -1333,6 +1345,7 @@ async function action(db, type, input, env = {}) {
       { sql: 'SELECT 1 FROM publication_approvals WHERE reference_code=?', args: [code] });
     assert(saved[0].meta.changes === 1, 'Approvazione modificata da un’altra sessione. Ricarica.', 409);
     result = { referenceCode: code, previewUrl: url, subject: email.subject, body: email.body, recipient };
+    }
   } else if (type === 'markPreviewSent') {
     const id = identifier(p.id), revision = Number(p.revision);
     const approval = await getOne(db, 'SELECT * FROM publication_approvals WHERE id=?', id);

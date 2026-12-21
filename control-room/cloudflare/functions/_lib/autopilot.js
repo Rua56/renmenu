@@ -124,7 +124,8 @@ export function understandingLines(ai) {
 }
 function autopilotBase(subject, preview, outcome) {
   const head = String(subject || 'Nuova richiesta').slice(0, 70);
-  const facts = preview.kind !== 'nuovo' ? '' : `${preview.items} piatti letti${Array.isArray(preview.notes) ? '' : `${preview.uncertain ? `, ${preview.uncertain} righe da verificare` : ''}${preview.extras.length ? `, trovati ${preview.extras.join(' e ')}` : ''}`}`;
+  const facts = preview.kind !== 'nuovo' ? '' : preview.items > 0 ? `${preview.items} piatti letti${Array.isArray(preview.notes) ? '' : `${preview.uncertain ? `, ${preview.uncertain} righe da verificare` : ''}${preview.extras.length ? `, trovati ${preview.extras.join(' e ')}` : ''}`}`
+    : 'piatti da verificare in Revisione (menu arrivato in foto o allegato)';
   if (outcome === 'bozza' && preview.menuId) return `Riccardo, aggiornamento pronto per il menu online «${preview.menuId}» (${preview.categoryLabel}): ho applicato solo le modifiche scritte dal locale, QR invariato. Apri Revisione per controllarle.`;
   if (outcome === 'bozza') return `Riccardo, bozza pronta per «${preview.venue}» (${preview.categoryLabel}): ${facts}. Apri Revisione per controllarla.`;
   if (outcome === 'proponi') return `Riccardo, nuova richiesta «${head}». Propongo: ${preview.categoryLabel}. ${preview.why}${facts ? ` ${facts}.` : ''}`;

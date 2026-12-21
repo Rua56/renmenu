@@ -28,9 +28,24 @@ export function applyMenuChanges(menu, provenanceIn, selected, { source, section
     });
     for (const item of added) if (item.si === entry.si && item.vi > entry.vi) item.vi -= 1;
   }
+  // Una sezione rimasta senza piatti sparisce (il menu la rifiuterebbe): indici e fonti seguono.
+  const emptied = [...new Set(removals.map((entry) => entry.si))]
+    .filter((si) => next.sezioni[si] && !next.sezioni[si].voci.length).sort((a, b) => b - a);
+  const sectionShift = (si) => emptied.filter((gone) => gone < si).length;
+  if (emptied.length) {
+    provenance = provenance.filter((row) => {
+      const match = String(row.path).match(/^sezioni\.(\d+)\./);
+      return !match || !emptied.includes(Number(match[1]));
+    }).map((row) => {
+      const match = String(row.path).match(/^sezioni\.(\d+)\.(.+)$/);
+      return match ? { ...row, path: `sezioni.${Number(match[1]) - sectionShift(Number(match[1]))}.${match[2]}` } : row;
+    });
+    for (const item of added) item.si -= sectionShift(item.si);
+    for (const si of emptied) next.sezioni.splice(si, 1);
+  }
   const changedPrices = selected.filter((entry) => entry.type === 'prezzo').map((entry) => {
     const shift = removals.filter((r) => r.si === entry.si && r.vi < entry.vi).length;
-    return { path: `sezioni.${entry.si}.voci.${entry.vi - shift}.prezzo`, value: entry.after };
+    return { path: `sezioni.${entry.si - sectionShift(entry.si)}.voci.${entry.vi - shift}.prezzo`, value: entry.after };
   });
   const newProvenance = [
     ...changedPrices.map((row) => ({ ...row, source, status: 'confermato' })),

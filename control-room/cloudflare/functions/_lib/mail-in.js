@@ -7,7 +7,7 @@
 // Non risponde al mittente, non genera bozze né pubblica nulla: il resto lo fa l'orologio.
 import PostalMime from './vendor/postal-mime/postal-mime.js';
 import { htmlToText } from './vendor/postal-mime/text-format.js';
-import { APPROVAL_SQL, DOMAIN_INBOX, REFERENCE, VERIFY_SQL, buildImportBatch, buildReplyBatch, replyReference, unforwardSubject } from './mail-import.js';
+import { APPROVAL_SQL, DOMAIN_INBOX, REFERENCE, VERIFY_SQL, buildImportBatch, buildReplyBatch, buildUnlinkedReplyBatch, replyReference, unforwardSubject } from './mail-import.js';
 import { assessReply, stripQuoted } from './approvals.js';
 
 export const MAX_RAW_BYTES = 30_000_000; // Email Routing accetta fino a 25 MiB
@@ -91,7 +91,13 @@ export async function importIncomingMail(db, raw, { envelopeFrom, envelopeTo, no
   const stamp = now.toISOString();
   // Stessa email consegnata di nuovo: già registrata, nessun nuovo avviso.
   const seen = await db.prepare(VERIFY_SQL).bind('gmail', event.messageId).first();
-  if (seen && seen.status !== 'received') return { ok: true, messageId: event.messageId, kind: 'duplicate', requestId: seen.request_id || null };
+  if (seen && seen.status !== 'received') {
+    // Il ponte Gmail può aver creato la pratica per primo (stesso ID canonico) senza allegati:
+    // foto e PDF si mettono da parte lo stesso, l'orologio li collega alla pratica esistente.
+    if (seen.request_id && (files.length || skipped.length) && receiveFiles)
+      await receiveFiles({ messageId: event.messageId, from: event.from, subject: event.subject, files, skipped }).catch(() => null);
+    return { ok: true, messageId: event.messageId, kind: 'duplicate', requestId: seen.request_id || null };
+  }
   if (!event.relevant) {
     const plan = buildImportBatch(event, stamp);
     if (plan.error) return { ok: false, error: plan.error };
@@ -104,11 +110,15 @@ export async function importIncomingMail(db, raw, { envelopeFrom, envelopeTo, no
   // la farebbe sembrare lunga e Jarvis si fermerebbe anche su un semplice «Approvo».
   const replyText = approval ? stripQuoted(event.text) : '';
   const reply = approval ? buildReplyBatch(replyText ? { ...event, text: replyText } : event, approval, stamp) : null;
-  const plan = reply && !reply.error ? reply : buildImportBatch(event, stamp);
+  // Con un riferimento RM non si crea mai una nuova pratica: se il collegamento fallisce,
+  // l'evento resta da verificare col motivo, invece di importare la citazione come richiesta.
+  const plan = !reference ? buildImportBatch(event, stamp)
+    : reply && !reply.error ? reply
+      : buildUnlinkedReplyBatch(event, approval, reply?.error || 'REPLY_CODE_UNKNOWN', stamp);
   if (plan.error) return { ok: false, error: plan.error };
   // Prima gli allegati (idempotenti), poi la pratica: l'orologio li collega appena la pratica esiste.
   let attachments = { stored: 0, skipped: 0 };
-  if (plan.kind !== 'client_reply' && (files.length || skipped.length) && receiveFiles) {
+  if (!['client_reply', 'reply_unlinked'].includes(plan.kind) && (files.length || skipped.length) && receiveFiles) {
     attachments = await receiveFiles({ messageId: event.messageId, from: event.from, subject: event.subject, files, skipped });
     if (attachments?.ok === false) return { ok: false, error: attachments.error || 'ATTACHMENTS_FAILED' };
   }
@@ -122,10 +132,15 @@ export async function importIncomingMail(db, raw, { envelopeFrom, envelopeTo, no
     const verdict = assessReply(event.text).suggestion;
     note = `${event.from} ha risposto all'anteprima ${reference}. ${verdict === 'approvazione' ? 'Sembra un’approvazione: conferma tu in Approvazioni.'
       : verdict === 'modifiche' ? 'Chiede modifiche: ti preparo le correzioni in Approvazioni.' : 'Leggila e decidi tu in Approvazioni.'}`;
+  } else if (plan.kind === 'reply_unlinked') {
+    const why = plan.issue === 'REPLY_SENDER_MISMATCH' ? 'il mittente non coincide con il destinatario dell’anteprima'
+      : plan.issue === 'REPLY_NOT_EXPECTED' ? 'quell’anteprima non è più in attesa di risposta'
+        : 'quel codice anteprima non risulta più attivo';
+    note = `${event.from} ha risposto all'anteprima ${reference}, ma non ho potuto collegarla (${why}). Non ho creato una nuova pratica: leggi l’email originale e decidila tu.`;
   } else {
     const stored = attachments?.stored || 0;
     note = `Nuova email su ${DOMAIN_INBOX} da ${event.from}: «${subject}». ${stored ? `Ho preso ${stored === 1 ? 'un allegato' : `${stored} allegati`}: li leggo e poi preparo la bozza.`
       : row.status === 'imported' ? 'Pratica creata: preparo la bozza.' : 'Pratica creata, da verificare in Revisione.'}`;
   }
-  return { ok: true, messageId: event.messageId, kind: plan.kind || 'request', requestId: row.request_id, status: row.status, attachments: attachments?.stored || 0, note };
+  return { ok: true, messageId: event.messageId, kind: plan.kind || 'request', requestId: row.request_id, status: row.status, attachments: attachments?.stored || 0, ...(plan.issue ? { issue: plan.issue } : {}), note };
 }

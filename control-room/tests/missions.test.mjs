@@ -546,9 +546,11 @@ describe('Email al locale con link e QR dopo la pubblicazione', () => {
       assert.ok(notes.some((n) => /email del menu online/.test(n.subject) && /inviata al locale \(locale@example\.com\)/.test(n.body)));
       assert.equal(await db.prepare('SELECT 1 FROM jarvis_settings WHERE key=?').bind(`outbox_qr_${queued.code}`).first(), null);
       // Senza email del locale o con un indirizzo interno: nessuna coda.
-      for (const email of [null, 'iuran56@gmail.com']) {
-        assert.equal((await missions.queueOnlineEmail(db, env, { mission, request: { ...row, client_email: email }, draft: dr, menu: JSON.parse(dr.menu_json), qr })).queued, false);
-      }
+      const noMail = await missions.queueOnlineEmail(db, env, { mission, request: { ...row, client_email: null }, draft: dr, menu: JSON.parse(dr.menu_json), qr });
+      assert.deepEqual([noMail.queued, noMail.why], [false, 'il locale non ha un’email']);
+      const internal = await missions.queueOnlineEmail(db, env, { mission, request: { ...row, client_email: 'iuran56@gmail.com' }, draft: dr, menu: JSON.parse(dr.menu_json), qr });
+      assert.equal(internal.queued, false);
+      assert.match(internal.why, /indirizzo interno\/di prova \(iuran56@gmail\.com\)/);
     } finally { db.close(); }
   });
 });

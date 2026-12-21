@@ -68,6 +68,15 @@ describe('logica di import condivisa con il vecchio ponte Gmail', () => {
     const approval = { id: 'a1', request_id: 'r1', status: 'anteprima_inviata', recipient: 'cliente@example.com' };
     for (const text of ['Approvo', 'ò'.repeat(2000)])
       assert.deepEqual(lib.buildReplyBatch({ ...base, text }, approval, stamp), script.buildReplyBatch({ ...base, text }, approval, stamp));
+    // ID canonico cross-canale e risposta non collegata: lib e script identici.
+    const bridged = { ...base, headerMessageId: '<abc123@mail.example.it>', originalTo: 'renmenu1569@gmail.com' };
+    assert.equal(lib.canonicalMessageId(bridged), script.canonicalMessageId(bridged));
+    assert.match(lib.canonicalMessageId(bridged), /^m[a-f0-9]{40}$/);
+    assert.deepEqual(lib.buildImportBatch(bridged, stamp), script.buildImportBatch(bridged, stamp));
+    assert.equal(lib.isDirectMailCopy({ ...bridged, originalTo: 'menu@renmenu.com' }), true);
+    assert.equal(script.isDirectMailCopy({ ...bridged, originalTo: 'menu@renmenu.com' }), true);
+    assert.deepEqual(lib.buildUnlinkedReplyBatch(bridged, approval, 'REPLY_SENDER_MISMATCH', stamp),
+      script.buildUnlinkedReplyBatch(bridged, approval, 'REPLY_SENDER_MISMATCH', stamp));
   });
 });
 
@@ -159,6 +168,46 @@ describe('email diretta su menu@renmenu.com', () => {
     assert.equal(gmail.kind, 'client_reply');
     assert.match(gmail.note, /Sembra un’approvazione/);
     assert.equal((await db.prepare('SELECT reply_text FROM publication_approvals').first()).reply_text, 'Approvo.\n\nLuca');
+  });
+
+  it('risposta con modifiche e citazione lunga si collega; codice sconosciuto non crea pratiche', async () => {
+    const db = d1();
+    const first = await importIncomingMail(db, mime(), envelope, deps(db, bucket()));
+    db.sqlite.prepare(`INSERT INTO drafts (id,request_id,slug,menu_json,status,checks_json,revision,created_at,updated_at) VALUES ('d1',?,'codelli','{}','revisione','{}',1,'x','x')`).run(first.requestId);
+    db.sqlite.prepare(`INSERT INTO publication_approvals (id,draft_id,request_id,reference_code,snapshot_sha,status,recipient,preview_url,email_subject,email_body,prepared_at,revision,created_at,updated_at)
+      VALUES ('a1','d1',?,'RM-ABC234','sha','anteprima_inviata','info@codelli.it','u','s','b','x',1,'x','x')`).run(first.requestId);
+    const changes = await importIncomingMail(db, mime({ subject: 'Re: Anteprima del vostro menu digitale RenMenu · rif. RM-ABC234',
+      text: 'Gli gnocchi a 12 euro e aggiungete il tiramisù a 6 euro.\n\nIl giorno 20 dic RenMenu ha scritto:\n> ecco l’anteprima con tutto il menu citato e i prezzi vecchi',
+      messageId: '<changes1@mail.example.it>' }), envelope, deps(db, bucket()));
+    assert.equal(changes.kind, 'client_reply');
+    assert.match((await db.prepare('SELECT reply_text FROM publication_approvals').first()).reply_text, /gnocchi a 12/);
+    assert.doesNotMatch((await db.prepare('SELECT reply_text FROM publication_approvals').first()).reply_text, /prezzi vecchi/);
+    const unknown = await importIncomingMail(db, mime({ subject: 'Re: Anteprima · rif. RM-ZZZ999', text: 'Approvo. Marco',
+      messageId: '<unknown1@mail.example.it>' }), envelope, deps(db, bucket()));
+    assert.deepEqual([unknown.ok, unknown.kind, unknown.issue, unknown.requestId], [true, 'reply_unlinked', 'REPLY_CODE_UNKNOWN', null]);
+    assert.match(unknown.note, /Non ho creato una nuova pratica/);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM requests').first()).n, 1);
+    const wrongSender = await importIncomingMail(db, mime({ from: 'Altro <altro@example.com>', subject: 'Re: Anteprima · rif. RM-ABC234', text: 'Approvo',
+      messageId: '<wrong1@mail.example.it>' }), envelope, deps(db, bucket()));
+    assert.deepEqual([wrongSender.kind, wrongSender.issue], ['reply_unlinked', 'REPLY_SENDER_MISMATCH']);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM requests').first()).n, 1);
+  });
+
+  it('ponte Gmail arrivato per primo con ID canonico: la consegna diretta allega comunque la foto', async () => {
+    const db = d1(), store = bucket();
+    const headerMessageId = '<bridge-first@mail.example.it>';
+    const bridged = { messageId: 'gmailstable1', headerMessageId, originalTo: 'menu@renmenu.com', from: 'info@codelli.it', to: 'renmenu1569@gmail.com',
+      subject: 'Nuovo menu', text: 'Buongiorno, ecco il menu.', receivedAt: '2026-10-13T08:00:00.000Z', relevant: true,
+      bodyComplete: true, hasAttachments: true, attachmentNames: ['menu-1.jpg'], ambiguous: false };
+    assert.equal(lib.isDirectMailCopy(bridged), true, 'la copia Gmail va saltata dal ponte');
+    // Se invece il ponte ha già importato (senza copia da saltare), l'ID canonico coincide col diretto.
+    const plan = lib.buildImportBatch({ ...bridged, originalTo: 'renmenu1569@gmail.com' }, NOW.toISOString());
+    await db.batch(plan.batch.map(({ sql, params }) => db.prepare(sql).bind(...params)));
+    const direct = await importIncomingMail(db, mime({ messageId: headerMessageId, parts: [{ type: 'image/jpeg', name: 'menu-1.jpg', bytes: JPEG }] }), envelope, deps(db, store));
+    assert.equal(direct.kind, 'duplicate');
+    assert.equal(direct.requestId, plan.ids.requestId);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM requests').first()).n, 1);
+    assert.equal(store.objects.size, 1, 'foto messa da parte anche se la pratica esiste già');
   });
 
   it('email solo HTML: il testo si legge lo stesso', async () => {
