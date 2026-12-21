@@ -4,14 +4,14 @@ import { applyMenuChanges } from '../../_lib/changes.js';
 import { prepareBaseUpdate, prepareUpdate } from '../../_lib/update.js';
 import { GEMINI_PREFERRED, PHOTO_TYPES, readMenuPdf, readMenuPhoto } from '../../_lib/vision.js';
 import { linkMailFiles, receiveMailFiles } from '../../_lib/mail-files.js';
-import { deletionPlan, deletionStatements } from '../../_lib/delete-request.js';
+import { deletionPlan, deletionStatements, isTestClient } from '../../_lib/delete-request.js';
 import { shrinkPhoto } from '../../_lib/shrink.js';
 import { MEDIA_KINDS, PUBLIC_EXT, applyMedia, classifyPhoto, isMenuPhotoKind, parseLabel, proposeTargets, publicImageOk, reapplyConfirmed, removeMedia, repairBrokenPhotos, resolveTarget, targetLabel } from '../../_lib/media.js';
 import { speak, transcribe } from '../../_lib/voice.js';
 import { ensureLiveAgent, liveSignedUrl } from '../../_lib/phone.js';
 import { normalizePhone } from '../../_lib/phone-number.js';
 import { OWNER_REVIEW } from '../../_lib/missions.js';
-import { readCurrentMenu } from '../../_lib/github-live.js';
+import { depublishMenu, readCurrentMenu } from '../../_lib/github-live.js';
 import { isSameOriginWrite, verifyOwner } from '../../_lib/auth.js';
 import { DEFAULT_SECTION, extractMenuFromText, slugify, validateMenu, venueFromSource } from '../../_lib/menu.js';
 import { integrations } from '../../_lib/integrations.js';
@@ -1456,7 +1456,7 @@ async function action(db, type, input, env = {}) {
   } else if (type === 'deleteRequest') {
     // Elimina una pratica di prova o mai pubblicata (e il cliente, se resta senza pratiche e senza menu online).
     assert(p.confirmation === 'ELIMINA PRATICA', 'Conferma mancante.', 403);
-    const plan = await deletionPlan(db, { getOne, rows }, { requestId: p.requestId ? identifier(p.requestId) : null, clientId: !p.requestId && p.clientId ? identifier(p.clientId) : null, retired: p.retired === true });
+    const plan = await deletionPlan(db, { getOne, rows }, { requestId: p.requestId ? identifier(p.requestId) : null, clientId: !p.requestId && p.clientId ? identifier(p.clientId) : null, retired: p.retired === true, env });
     assert(plan.ok, plan.blockers[0] || 'Eliminazione non consentita.', 409);
     const label = plan.request?.subject || plan.client?.name || 'pratica';
     const writes = deletionStatements(db, { ...plan, deleteClient: plan.deleteClient && p.deleteClient !== false });
@@ -1470,6 +1470,26 @@ async function action(db, type, input, env = {}) {
       }
     }
     result = { deleted: true, clientDeleted: plan.deleteClient && p.deleteClient !== false, files: plan.materials.length, drafts: plan.drafts.length };
+  } else if (type === 'depublishMenu') {
+    // Depubblicazione esplicita: locale di prova con conferma semplice;
+    // cliente reale solo con conferma rafforzata (il QR smette di funzionare).
+    assert(p.confirmation === 'DEPUBBLICA MENU', 'Conferma mancante.', 403);
+    assert(String(env?.GITHUB_PROVIDER || 'mock').trim() === 'live', 'GitHub reale non attivo: depubblicazione non disponibile.', 409);
+    const client = await getOne(db, 'SELECT id,name,menu_id,menu_url,internal_notes,revision FROM clients WHERE id=?', identifier(p.clientId));
+    assert(client, 'Cliente non trovato.', 404);
+    assert(client.menu_id, 'Questo locale non ha un menu da depubblicare.', 409);
+    const testClient = isTestClient(client);
+    assert(testClient || p.strongConfirmation === 'DEPUBBLICA CLIENTE REALE', 'Cliente reale: serve la conferma rafforzata, il QR smetterà di funzionare.', 403);
+    const slug = client.menu_id;
+    const outcome = await depublishMenu(env, { slug, confirmation: 'DEPUBBLICA MENU', operationKey: `client-${client.id}` },
+      typeof (env.GITHUB_FETCH || env.fetch) === 'function' ? { fetch: env.GITHUB_FETCH || env.fetch } : {});
+    const marker = `[menu depubblicato ${slug} ${now().slice(0, 10)}]`;
+    const notes = String(client.internal_notes || '').includes(marker) ? client.internal_notes : `${client.internal_notes || ''}${client.internal_notes ? '\n' : ''}${marker}`.slice(0, 3000);
+    await auditedBatch(db, [
+      db.prepare('UPDATE clients SET menu_id=NULL,menu_url=NULL,internal_notes=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?').bind(notes, now(), client.id, client.revision),
+      db.prepare('UPDATE requests SET public_url=NULL,revision=revision+1,updated_at=? WHERE client_id=?').bind(now(), client.id)
+    ], 'menu.depublished', `Menu di «${client.name}» (${slug}) depubblicato da Riccardo${outcome.pr?.number ? ` con PR #${outcome.pr.number}` : ' (file già assente su main)'}: QR non più attivo.`, null);
+    result = { depublished: true, slug, testClient, pr: outcome.pr, alreadyAbsent: outcome.alreadyAbsent };
   } else if (type === 'translateDraft') {
     // Completa le voci ancora senza inglese. Non tocca prezzi/allergeni né i testi EN già presenti;
     // la checklist si azzera perché i contenuti cambiano.

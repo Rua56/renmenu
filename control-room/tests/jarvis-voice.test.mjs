@@ -577,7 +577,7 @@ describe('Comandi vocali di Jarvis', () => {
       await missions.putSetting(db, 'telegram_chat_id', '42');
       const env = testEnv(db, { TELEGRAM_BOT_TOKEN: TOKEN, AI: aiSaying('', { intent: 'cancella_pratica', locale: 'Osteria Online', risposta: '' }) });
       await missions.telegramUpdate(db, env, { message: { chat: { id: 42, type: 'private' }, text: 'Jarvis cancella il cliente Osteria Online' } });
-      assert.match(calls.at(-1).body.text, /Non elimino .*il menu risulta già pubblicato|ha un menu online/);
+      assert.match(calls.at(-1).body.text, /Non elimino .*Non riesco a verificare su GitHub|il menu risulta già pubblicato|ha un menu online/);
       assert.equal(calls.at(-1).body.reply_markup, undefined);
       await missions.telegramUpdate(db, env, { callback_query: { id: 'c3', data: `del:${requestId}`, message: { chat: { id: 42 }, message_id: 9 } } });
       assert.match(calls.at(-1).body.text, /Non elimino/);

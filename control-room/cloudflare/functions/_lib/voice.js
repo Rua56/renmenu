@@ -10,7 +10,7 @@ import { geminiJson } from './gemini-json.js';
 import { askClaude, claudeKey } from './claude.js';
 
 export const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
-export const INTENTS = new Set(['risposta', 'stato', 'anteprima', 'cancella_pratica', 'affida_pratica', 'aggiorna_menu', 'crea_pratica', 'pubblica', 'ricorda', 'cambia_piano', 'non_chiaro']);
+export const INTENTS = new Set(['risposta', 'stato', 'anteprima', 'cancella_pratica', 'depubblica_menu', 'affida_pratica', 'aggiorna_menu', 'crea_pratica', 'pubblica', 'ricorda', 'cambia_piano', 'non_chiaro']);
 export const STATUS_CUTS = new Set(['breve', 'completo', 'buone_notizie']);
 export const VOICE_PRESETS = {
   // ElevenLabs, modello multilingue: voci maschili calme e calde (la prima è la predefinita).
@@ -70,6 +70,7 @@ export async function understand(ai, utterance, context, { timeoutMs = 25_000, g
     '- "stato": Riccardo vuole sapere come vanno le cose: punto della situazione, pratiche, aggiornamento, «tutto a posto?», «come siamo messi?», «ci sono problemi?», «qualcosa da segnalare?», «cosa richiede la mia attenzione?», resoconto, report, novità, «dammi buone notizie». Non scrivere la risposta: la prepara il sistema con i dati certi (lascia "risposta" vuota). In "dettaglio": "breve" per domande rapide (tutto a posto? come siamo messi? aggiornami), "completo" se chiede un resoconto, un report, il dettaglio o tutto, "buone_notizie" se chiede buone notizie, novità positive o qualcosa di bello da sapere.',
     '- "anteprima": chiede di vedere, mostrare o mandargli l’anteprima o la bozza di un menu (solo per guardarla: non è pubblicare né inviare al cliente). In "locale" il nome così come detto.',
     '- "affida_pratica": Riccardo vuole affidare la pratica o la bozza a Jarvis, approvarla, mandare l\'anteprima al cliente, andare avanti con la pratica dopo averla vista. In "locale" il nome del locale.',
+    '- "depubblica_menu": chiede di depubblicare/togliere dal sito il menu online di un locale (di prova o reale). In "locale" il nome del locale. Jarvis chiederà sempre conferma con pulsante.',
     '- "cancella_pratica": chiede di eliminare, cancellare o buttare una pratica o un cliente (di prova o non più utili); NON un piatto o una voce del menu (quello è aggiorna_menu). In "locale" il nome del locale.',
     '- "aggiorna_menu": Riccardo chiede di cambiare il menu online di un locale (prezzi, piatti da aggiungere o togliere, oppure il tema grafico/i colori: bordeaux, verde trattoria, blu mare, terracotta, nero elegante, ocra; oppure coperto, telefono, orari, Instagram o Facebook del locale). Capisci anche parole scritte o trascritte male (es. «copreto», «telfono», «instgram»). In "locale" il nome del locale così come detto. Non riscrivere le modifiche.',
     '- "crea_pratica": chiede di aprire una nuova pratica o un nuovo cliente per un locale (anche «crea un nuovo menu per …», «mi serve un menu per …»; se c’è fretta o urgenza, «in fretta», «subito», «urgente», metti "urgente": true). In "locale" il nome del locale esattamente come detto, senza parole come «locale» o «ristorante» se non fanno parte del nome.',

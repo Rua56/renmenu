@@ -3,27 +3,64 @@
 // un cliente con menu online (il suo QR non si tocca). Il registro delle azioni resta, senza il legame con la pratica.
 // Eccezione: i locali di PROVA il cui menu è stato tolto dal sito (15 ottobre 2026, su richiesta di Riccardo) si possono
 // cancellare del tutto, anche con pratiche chiuse: il loro QR non porta più a niente.
+import { readCurrentMenu } from './github-live.js';
+
 const OPEN_BLOCKED = new Set(['completata']);
-export const RETIRED_MENUS = Object.freeze(new Set(['al-chiostro-bistrot', 'buffet-alla-valletta', 'caffe-bon-bon', 'demo', 'demo-premium', 'enoteca-il-calice-storto', 'la-chincaglieria-gastronomica', 'osteria-al-tralcio', 'pub-underground', 'riccardo-the-best-one']));
+export const RETIRED_MENUS = Object.freeze(new Set(['al-chiostro-bistrot', 'buffet-alla-valletta', 'caffe-bon-bon', 'demo', 'demo-premium', 'enoteca-il-calice-storto', 'la-chincaglieria-gastronomica', 'osteria-al-tralcio', 'pub-underground', 'riccardo-the-best-one', 'osteria-prova-jarvis']));
 const DONE_MISSIONS = new Set(['pubblicazione', 'verifica', 'completata']);
 
-export async function deletionPlan(db, { getOne, rows }, { requestId = null, clientId = null, retired = false }) {
+
+const plain = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const isTestClient = (client) => Boolean(client && (RETIRED_MENUS.has(client.menu_id)
+  || /\b(prova|test|demo)\b/.test(plain(`${client.name || ''} ${String(client.menu_id || '').replaceAll('-', ' ')}`))
+  || /\[menu depubblicato\b/i.test(String(client.internal_notes || ''))));
+export const wasDepublished = (client) => /\[menu depubblicato\b/i.test(String(client?.internal_notes || ''));
+
+/**
+ * Stato online reale del menu: true presente su main, false assente,
+ * null non verificabile. Senza provider live si resta fail-closed, salvo
+ * slug già noti come ritirati.
+ */
+export async function menuOnlineState(env, client, onlineChecker = null) {
+  const slug = String(client?.menu_id || '').trim();
+  if (!slug) return false;
+  if (RETIRED_MENUS.has(slug)) return false;
+  try {
+    if (typeof onlineChecker === 'function') {
+      const out = await onlineChecker(slug, client);
+      return typeof out === 'boolean' ? out : Boolean(out?.exists);
+    }
+    if (String(env?.GITHUB_PROVIDER || '').trim() !== 'live' || !env?.GITHUB_TOKEN) return null;
+    const current = await readCurrentMenu(env, slug, typeof (env.GITHUB_FETCH || env.fetch) === 'function' ? { fetch: env.GITHUB_FETCH || env.fetch } : {});
+    return Boolean(current.exists);
+  } catch { return null; }
+}
+
+export async function deletionPlan(db, { getOne, rows }, { requestId = null, clientId = null, retired = false, env = null, onlineChecker = null }) {
   const safe = async (fn, fallback) => { try { return await fn(); } catch { return fallback; } };
   const tables = new Set((await safe(() => rows(db, "SELECT name FROM sqlite_master WHERE type='table'"), [])).map((t) => t.name));
   const has = (name) => tables.has(name);
-  const plan = { ok: false, blockers: [], tables, request: null, client: null, drafts: [], materials: [], mediaKeys: [], deleteClient: false, clientNote: '', retired: false };
+  const plan = { ok: false, blockers: [], tables, request: null, client: null, drafts: [], materials: [], mediaKeys: [], deleteClient: false, clientNote: '', retired: false, testClient: false, menuOnline: null };
   if (requestId) {
     plan.request = await getOne(db, 'SELECT id,client_id,subject,status,kind,plan FROM requests WHERE id=?', requestId);
     if (!plan.request) { plan.blockers.push('La pratica non esiste più.'); return plan; }
     clientId = plan.request.client_id;
   }
-  plan.client = clientId ? await getOne(db, 'SELECT id,name,menu_id FROM clients WHERE id=?', clientId) : null;
+  plan.client = clientId ? await getOne(db, 'SELECT id,name,menu_id,menu_url,internal_notes FROM clients WHERE id=?', clientId) : null;
   if (!requestId && !plan.client) { plan.blockers.push('Non trovo il cliente.'); return plan; }
-  // Un locale di prova col menu già tolto dal sito si cancella del tutto, da qualunque strada (anche «elimina …»).
-  plan.retired = RETIRED_MENUS.has(plan.client?.menu_id);
-  if (retired && !plan.retired) { plan.blockers.push('Non è un locale di prova con il menu già tolto dal sito.'); return plan; }
+  // Stato online dinamico: menu_id in scheda non basta. Se il file non è più
+  // su main il locale è depubblicato; se GitHub non è verificabile, fail-closed.
+  plan.testClient = isTestClient(plan.client);
+  plan.menuOnline = plan.client ? await menuOnlineState(env, plan.client, onlineChecker) : false;
+  plan.retired = Boolean(plan.client && plan.menuOnline === false && (plan.testClient || wasDepublished(plan.client)));
+  if (retired && !plan.retired) {
+    plan.blockers.push(plan.menuOnline === null && plan.testClient
+      ? 'Non riesco a verificare su GitHub se il menu è ancora online: per sicurezza non elimino niente.'
+      : 'Non è un locale di prova con il menu già tolto dal sito.');
+    return plan;
+  }
   if (requestId) {
-    if (!plan.retired && OPEN_BLOCKED.has(plan.request.status)) plan.blockers.push('La pratica è chiusa: il menu risulta già pubblicato.');
+    if (!plan.retired && OPEN_BLOCKED.has(plan.request.status)) plan.blockers.push(plan.menuOnline === null ? 'La pratica è chiusa e non riesco a verificare su GitHub se il menu è ancora online: per sicurezza non elimino niente.' : 'La pratica è chiusa: il menu risulta già pubblicato.');
     plan.drafts = await rows(db, 'SELECT id,status,revision,menu_json FROM drafts WHERE request_id=?', requestId);
     const ids = plan.drafts.map((d) => d.id);
     for (const table of plan.retired ? [] : ['pr_proposals', 'live_pr_operations']) {
@@ -44,7 +81,8 @@ export async function deletionPlan(db, { getOne, rows }, { requestId = null, cli
   }
   if (plan.client) {
     const others = await getOne(db, 'SELECT COUNT(*) AS n FROM requests WHERE client_id=?' + (requestId ? ' AND id<>?' : ''), ...(requestId ? [plan.client.id, requestId] : [plan.client.id]));
-    if (plan.client.menu_id && !plan.retired) plan.clientNote = `«${plan.client.name}» ha un menu online: il cliente resta (il suo QR non si tocca).`;
+    if (plan.client.menu_id && plan.menuOnline === true) plan.clientNote = `«${plan.client.name}» ha un menu online: il cliente resta (il suo QR non si tocca). Depubblicalo prima, se è un locale di prova.`;
+    else if (plan.client.menu_id && plan.menuOnline === null) plan.clientNote = `Non riesco a verificare su GitHub se il menu di «${plan.client.name}» è ancora online: per sicurezza il cliente resta.`;
     else if (Number(others?.n)) plan.clientNote = `«${plan.client.name}» ha altre pratiche: il cliente resta.`;
     else plan.deleteClient = true;
     if (!requestId && !plan.deleteClient) plan.blockers.push(plan.clientNote);

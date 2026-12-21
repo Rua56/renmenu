@@ -313,7 +313,7 @@ async function createOrRecoverPr(env, prepared, branch, options) {
       ...options,
       method: 'POST',
       body: {
-        title: `Menu ${prepared.slug}: proposta di pubblicazione`,
+        title: prepared.prTitle || `Menu ${prepared.slug}: proposta di pubblicazione`,
         head: branch,
         base: BASE_BRANCH,
         body: prepared.prBody,
@@ -581,6 +581,63 @@ export async function openApprovedMenuPr(env, approvedSnapshot, options = {}) {
     wrote: branchResult.wrote,
     pr: prSummary(prResult.pr)
   };
+}
+
+
+export const DEPUBLISH_CONFIRMATION = 'DEPUBBLICA MENU';
+
+/**
+ * Depubblica un menu: branch dedicato, cancellazione del solo file JSON,
+ * PR e merge guardato dallo SHA head, poi verifica di assenza su main.
+ * Idempotente se il file è già assente. Blanch è escluso: ha tre file propri
+ * ed è un cliente reale, va gestito a mano.
+ */
+export async function depublishMenu(env, { slug, confirmation, operationKey } = {}, options = {}) {
+  slug = requireSlug(slug);
+  if (confirmation !== DEPUBLISH_CONFIRMATION) fail('DEPUBLISH_CONFIRMATION_REQUIRED', 'Conferma esplicita di depubblicazione mancante.', { status: 403 });
+  if (isBlanchSlug(slug)) fail('DEPUBLISH_UNSUPPORTED', 'Questo menu ha file propri e non si depubblica da Jarvis: va gestito a mano.', { status: 422 });
+  const key = requireText(operationKey || `depublish-${slug}`, 'OPERATION_KEY_REQUIRED', 'Chiave operazione mancante.');
+  const current = await readCurrentMenu(env, slug, options);
+  if (!current.exists) return { slug, depublished: true, alreadyAbsent: true, pr: null, branch: null };
+  const baseSha = refSha(await getRef(env, BASE_BRANCH, options));
+  const branch = `control-room/depublish-${slug}-${branchSuffix(`${slug}\u0000${key}`)}`;
+  let branchRef = await getRef(env, branch, options, true);
+  if (!branchRef) {
+    const created = await createRef(env, branch, baseSha, options);
+    if (created.status !== 201) branchRef = await getRef(env, branch, options, true);
+    if (created.status !== 201 && !branchRef) fail('BRANCH_CREATE_FAILED', 'GitHub non ha creato il branch di depubblicazione.', { status: created.status });
+  }
+  const onBranch = await readCurrentMenu(env, slug, { ...options, ref: branch });
+  if (onBranch.exists) {
+    if (onBranch.sha !== current.sha) fail('OPERATION_COLLISION', 'Il branch di depubblicazione contiene una versione diversa del menu.', { status: 409 });
+    const deleted = await githubRequest(env, contentEndpoint(slug), {
+      ...options, method: 'DELETE',
+      body: { message: `Depubblica menu ${slug}`, sha: current.sha, branch },
+      allowStatuses: [409, 422]
+    });
+    if (deleted.status !== 200) {
+      const again = await readCurrentMenu(env, slug, { ...options, ref: branch });
+      if (again.exists) fail('FILE_DELETE_CONFLICT', 'GitHub non ha cancellato il file menu sul branch.', { status: deleted.status });
+    }
+  }
+  const prepared = {
+    slug,
+    prTitle: `Menu ${slug}: depubblicazione`,
+    prBody: `Depubblicazione confermata da Riccardo.\n\nElimina solo \`menus/${slug}.json\`: il QR di questo locale smetterà di mostrare il menu.`
+  };
+  const prResult = await createOrRecoverPr(env, prepared, branch, options);
+  const pr = prSummary(prResult.pr);
+  if (!pr.merged) {
+    const headSha = refSha(await getRef(env, branch, options));
+    const merged = await githubRequest(env, `/pulls/${pr.number}/merge`, {
+      ...options, method: 'PUT',
+      body: { sha: headSha, merge_method: 'squash', commit_title: `Depubblica menu ${slug} (PR #${pr.number})` }
+    });
+    if (merged.data?.merged !== true) fail('MERGE_NOT_COMPLETED', 'GitHub non ha completato il merge di depubblicazione.', { status: 409 });
+  }
+  const after = await readCurrentMenu(env, slug, options);
+  if (after.exists) fail('DEPUBLISH_NOT_VERIFIED', 'Il file menu è ancora su main dopo il merge: depubblicazione non verificata.', { status: 409 });
+  return { slug, depublished: true, alreadyAbsent: false, branch, pr };
 }
 
 /**
