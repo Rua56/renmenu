@@ -101,13 +101,6 @@
       "voci": [
         {
           "nome": {
-            "it": "Panna cotta ai frutti di bosco",
-            "en": "Panna cotta with forest fruits"
-          },
-          "prezzo": "5,50"
-        },
-        {
-          "nome": {
             "it": "Strudel di mele",
             "en": "Apple strudel"
           },
@@ -133,7 +126,7 @@
             "it": "Spritz",
             "en": "Spritz"
           },
-          "prezzo": "6,00"
+          "prezzo": "5,00"
         },
         {
           "nome": {
