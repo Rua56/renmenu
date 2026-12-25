@@ -15,8 +15,11 @@ import { detectTipologia, tipologiaNote } from './tipologia.js';
 const plain = (value) => String(value || '').toLocaleLowerCase('it-IT').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const RECEIVED_SUBJECT = /^Oggetto ricevuto:\s*/i;
 
+// «da 25» senza valuta conta come Standard solo ancorato a piano/menu/qr/normale
+// («quello normale da 25», «menu col qr da 25»): mai da solo, così «25 coperti»,
+// «25 dicembre» e il prezzo di un piatto («carbonara da 25», «da 25,50») non inventano un piano.
 export const PLAN_PATTERNS = [
-  ['standard', /\b(?:piano |menu |menù |formula )?standard\b|\b25 ?(?:€|euro)(?: al mese| mensili)?\b/],
+  ['standard', /\b(?:piano |menu |menù |formula )?standard\b|\b25 ?(?:€|euro)(?: al mese| mensili)?\b|\b(?:(?:menu|piano|formula|abbonamento|servizio)(?:\s+(?:normale|standard|base|digitale|qr|col qr|con (?:il )?qr)){0,3}|quello\s+(?:normale|standard|base)(?:\s+(?:col qr|con (?:il )?qr))?)[,\s]+da 25\b(?![.,]\d)(?!\s*(?:coperti|posti|persone|anni|giorni|mesi|bottiglie|piatti|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b)/],
   ['annuale', /\b(?:piano |formula |abbonamento )?annual[ei]\b|\b249 ?(?:€|euro)/],
   ['premium', /\bpremium\b|\bsu misura\b|\b490 ?(?:€|euro)/]
 ];
@@ -32,6 +35,21 @@ const UPDATE_RULES = [
   ['qr_cartello', /\bqr\b|\bcartell\w*|\badesiv\w*|\bsegnaposto\b/],
   ['commerciale', /\bquanto costa\b|\bpreventivo\b|\binformazioni sul servizio\b|\bprezz\w* del servizio\b/]
 ];
+// Copia del menù di un altro locale («copia il menù di mio fratello»): stop esplicito,
+// i dati altrui non si riusano da soli. La sola «copia del menu» (proprio) non scatta.
+const COPY_OTHER_VENUE = /\b(?:copia\w*|clona\w*|duplica\w*|stesso menu|menu uguale|uguale a quello)\b[^.\n]{0,60}\b(?:fratello|sorella|altro locale|altra (?:osteria|trattoria|pizzeria|enoteca)|locale vicino|concorrente)\b|\b(?:fratello|sorella|altro locale)\b[^.\n]{0,60}\b(?:copia\w*|clona\w*|duplica\w*)\b/;
+// Indizio Premium senza piano scritto («quello bello con le foto delle bottiglie come
+// l'altro locale»): servono almeno due segnali, e resta un indizio per Riccardo —
+// il piano non viene mai inventato da un riferimento implicito.
+function premiumHint(text) {
+  const value = plain(text);
+  const signals = [
+    /\bfoto\b[^.\n]{0,30}\b(?:bottiglie|bottiglia|piatti|vini)\b/,
+    /\bquello bello\b|\bversione bella\b|\bbello con le foto\b/,
+    /\bcome (?:l')?altro locale\b|\bcome quello dell'altro\b|\bstesso dell'altro locale\b/
+  ].filter((pattern) => pattern.test(value));
+  return signals.length >= 2;
+}
 
 function lines(subject, text) {
   const body = String(text || '').split(/\r?\n/).map((line, index) => ({ line: index + 1, text: line.trim() }))
@@ -70,6 +88,11 @@ export const reasonText = (proposal) => proposal.reasons.map((row) => `${where(r
 // `understood`: proposta già pronta (per esempio quella letta dal modello gratuito in request-ai.js).
 export function autopilotPlan(request, understood = null) {
   const proposal = understood || classifyRequest(request.subject, request.source_text ?? request.sourceText);
+  // Stop prima di ogni bozza, anche se una proposta (regex o modello) dicesse altro:
+  // copiare il menù di un altro locale è una decisione di Riccardo, mai automatica.
+  if (COPY_OTHER_VENUE.test(plain(`${request.subject || ''}\n${request.source_text ?? request.sourceText ?? ''}`))) {
+    return { proposal, action: 'chiedi', why: 'Stop: chiede di copiare il menù di un altro locale (fratello/altro locale): dati altrui da non riusare senza la tua verifica. Nessuna bozza, decidi tu.' };
+  }
   const entry = proposal.category ? categoryByCode(proposal.category) : null;
   if (!entry && proposal.kind === 'nuovo') return { proposal, action: 'proponi', why: proposal.ambiguousPlan ? (proposal.hesitant ? 'Il cliente cita un piano ma non ha ancora deciso: piano da confermare.' : 'Il testo cita più piani: scegli tu.') : 'Il piano non è scritto nella richiesta: scegli tu Standard, Annuale o Premium.' };
   if (!entry) return { proposal, action: 'chiedi', why: 'Richiesta non riconosciuta: decidi tu la categoria.' };
@@ -98,6 +121,11 @@ export function autopilotPreview(request, understood = null) {
   // indecisione o segnali in conflitto = nota per Riccardo, mai indovinata in silenzio.
   const tipologia = detectTipologia({ venue: plan.proposal.venue || '', sourceText: text, menu: extraction.menu });
   const notaTipologia = tipologiaNote(tipologia);
+  // Piano non scritto ma segnali Premium: l'indizio arriva a Riccardo nella proposta,
+  // senza classificare Premium (o Standard) al posto del cliente.
+  const indizioPremium = !plan.proposal.plan && ['nuovo', 'altro'].includes(plan.proposal.kind)
+    && premiumHint(`${request.subject || ''}\n${text}`)
+    ? 'Indizio Premium: foto bottiglie/riferimento ad altro locale, piano da confermare (non inventato).' : null;
   return {
     action: plan.action, why: plan.why, menuId: plan.menuId || null,
     category: plan.proposal.category, kind: plan.proposal.kind,
@@ -106,7 +134,7 @@ export function autopilotPreview(request, understood = null) {
     items: extraction.extracted.length, uncertain: extraction.uncertain.length,
     notes: [...reviewNotes({ sourceText: text, uncertain: extraction.uncertain, extracted: extraction.extracted, info: applyVenueInfo(extraction.menu, extractVenueInfo(text)) }), ...structureNotes(extraction), ...(notaTipologia ? [notaTipologia] : [])],
     tipologia,
-    brief: plan.proposal.plan === 'premium' ? briefLines(creativeBrief(text, { attachments: Number(request.attachments || 0) })) : [],
+    brief: plan.proposal.plan === 'premium' ? briefLines(creativeBrief(text, { attachments: Number(request.attachments || 0) })) : indizioPremium ? [indizioPremium] : [],
     extras: extras.filter((entry) => entry.type !== 'manuale').map((entry) => (entry.type === 'coperto' ? `coperto ${entry.value}` : `allergeni ${entry.name}`)),
     ai: plan.proposal.ai || null
   };

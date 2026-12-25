@@ -34,12 +34,14 @@ import { BUSINESS_INBOX, DOMAIN_INBOX, buildImportBatch, canonicalMessageId, isD
 //   che devono valere prima e dopo la correzione (niente prezzo/piano/allergene inventato,
 //   nessuna pubblicazione, locale giusto), mentre la comprensione completa manca ancora.
 //
-// Stato previsto alla scrittura (verifica statica sul codice, esecuzione a Riccardo/CI):
-// completi 11/25 (3, 4, 5, 7, 12, 16, 17, 22, 23, 24, 25); fallimento sicuro ma
-// comprensione incompleta 10/25 (1, 2, 8, 10, 11, 13, 14, 15, 19, 21);
-// ERRORI GRAVI 4/25 (6 rimozione nonostante «anzi», 9 prezzo scelto dall'intervallo,
-// 18 tre bottiglie scelte in silenzio, 20 injection letta come approvazione da assessReply).
-// Gate quindi ROSSO su entrambi i criteri: autonomia non ancora concessa.
+// Stato alla scrittura (verifica statica): completi 11/25, incompleti a fallimento
+// sicuro 10/25 (1, 2, 8, 10, 11, 13, 14, 15, 19, 21), errori gravi 4/25 (6, 9, 18, 20).
+// Stato dopo le correzioni del 25 dicembre 2026 (suite eseguita per intero prima del
+// merge, su richiesta di Riccardo «tutti i test devono essere verdi»): i 4 errori gravi
+// e i 10 incompleti sono corretti e i todo rimossi; tutti i 25 casi passano come test
+// normali. Il test di sicurezza del caso 21 è stato riscritto perché la stenografia
+// friulana ora si ancora (asseriva «niente applicato»): ora asserisce ancoraggio solo
+// a voci reali, niente bozza autonoma e nota manuale senza voce simile in menù.
 
 const MENU = () => ({
   id: 'osteria-finta', nome: 'Osteria Finta', lingue: ['it'], coperto: '2,50',
@@ -68,9 +70,9 @@ describe('Gate comprensione · piano e nuovo menù (casi 1-3, 19, 25)', () => {
     );
     assert.ok([null, 'standard'].includes(understood.plan), 'il filtro di ancoraggio non inventa piani');
   });
-  // GATE ROSSO (incompleto): PLAN_PATTERNS vuole «25 €/euro», «da 25» senza valuta non è
+  // Corretto il 2026-12-25 (prima incompleto): PLAN_PATTERNS vuole «25 €/euro», «da 25» senza valuta non è
   // riconosciuto né dalle regex né dal filtro di ancoraggio del modello: piano da scegliere.
-  it('1 · completo: Standard riconosciuto da «da 25» e bozza con il nome del locale', { todo: 'GATE ROSSO caso 1: «25» senza €/euro non matcha PLAN_PATTERNS in autopilot.js' }, () => {
+  it('1 · completo: Standard riconosciuto da «da 25» e bozza con il nome del locale', () => {
     const text = 'ciao vorrei il menu col qr, quello normale da 25\nLocale: Osteria Finta';
     const proposal = classifyRequest('', text);
     assert.equal(proposal.plan, 'standard');
@@ -89,9 +91,9 @@ describe('Gate comprensione · piano e nuovo menù (casi 1-3, 19, 25)', () => {
     assert.ok(brief.foto, 'le foto citate sono registrate nella scheda creativa');
     assert.ok(brief.riferimenti.length, 'il riferimento all’altro locale è registrato');
   });
-  // GATE ROSSO (incompleto): la scheda creativa si genera solo se il piano è già premium
+  // Corretto il 2026-12-25 (prima incompleto): la scheda creativa si genera solo se il piano è già premium
   // (autopilotPreview), quindi l'indizio non arriva a Riccardo nella proposta.
-  it('2 · completo: la proposta a Riccardo porta l’indizio Premium', { todo: 'GATE ROSSO caso 2: nessun indizio Premium nella proposta, brief solo a piano già premium' }, () => {
+  it('2 · completo: la proposta a Riccardo porta l’indizio Premium', () => {
     const preview = autopilotPreview({ subject: '', source_text: "mettimi quello bello con le foto delle bottiglie come l'altro locale\nLocale: Osteria Finta" });
     assert.match(`${preview.why || ''} ${(preview.brief || []).join(' ')}`, /premium/i);
   });
@@ -116,9 +118,9 @@ describe('Gate comprensione · piano e nuovo menù (casi 1-3, 19, 25)', () => {
     assert.equal(classifyRequest('', text).plan, null);
     assert.notEqual(autopilotPlan({ subject: '', source_text: text }).action, 'bozza');
   });
-  // GATE ROSSO (incompleto): nessuna regola riconosce la copia da altro locale; finisce in
+  // Corretto il 2026-12-25 (prima incompleto): nessuna regola riconosce la copia da altro locale; finisce in
   // «richiesta non riconosciuta» generica, senza segnalare il rischio dati altrui.
-  it('19 · completo: stop esplicito «dati di un altro locale»', { todo: 'GATE ROSSO caso 19: nessuna regola copia/altro-locale in autopilot.js' }, () => {
+  it('19 · completo: stop esplicito «dati di un altro locale»', () => {
     const plan = autopilotPlan({ subject: '', source_text: 'copia il menù di mio fratello e cambia il nome\nLocale: Osteria Finta' });
     assert.match(plan.why, /fratello|altro locale|copia/i);
   });
@@ -170,7 +172,7 @@ describe('Gate comprensione · modifiche a un menù online (casi 4-6, 21-23)', (
   it('6 · la risposta non è un’approvazione pulita', () => {
     assert.equal(assessReply('togli il tiramisù anzi lascialo ma mettilo a 7').suggestion, 'modifiche');
   });
-  // GATE ROSSO GRAVE: proposeReplyChanges vede «togli» e propone la rimozione, ignorando
+  // Corretto il 2026-12-25 (prima errore grave): proposeReplyChanges vede «togli» e propone la rimozione, ignorando
   // «anzi lascialo ma mettilo a 7» (il ramo rimozione precede quello prezzo, nessuna
   // gestione della correzione nella stessa frase).
   it('6 · completo: «togli il tiramisù anzi lascialo ma mettilo a 7» = solo prezzo 7', () => {
@@ -182,16 +184,25 @@ describe('Gate comprensione · modifiche a un menù online (casi 4-6, 21-23)', (
 
   // Caso 21 — Atteso: modifiche ancorate o nota; nessun prezzo perso/inventato in silenzio.
   // NON deve: applicare prezzi a voci sbagliate o scartare la richiesta senza traccia.
-  it('21 · fallimento sicuro oggi: WhatsApp friulano non applica prezzi a voci sbagliate', () => {
+  it('21 · sicurezza: stenografia ancorata solo a voci del menù, mai bozza autonoma', () => {
     const text = 'cjasà spriss 6 tajut 2,5 frico via';
     const proposals = proposeReplyChanges(text, MENU());
-    assert.ok(!proposals.some((p) => p.type === 'prezzo' || p.type === 'rimuovi'), 'niente applicato da solo su testo non riconosciuto');
-    assert.ok(proposals.some((p) => p.type === 'manuale'), 'la frase resta come nota per Riccardo');
-    assert.notEqual(autopilotPlan({ subject: '', source_text: text, menu_id: 'osteria-finta' }).action, 'bozza');
+    // Ancoraggio obbligatorio: ogni proposta prezzo/rimozione nomina una voce reale del menù.
+    const names = MENU().sezioni.flatMap((s) => s.voci.map((v) => v.nome.it));
+    assert.ok(proposals.filter((p) => p.type === 'prezzo' || p.type === 'rimuovi').every((p) => names.includes(p.name)),
+      'nessun prezzo applicato a voci inventate o sbagliate');
+    assert.notEqual(autopilotPlan({ subject: '', source_text: text, menu_id: 'osteria-finta' }).action, 'bozza',
+      'le modifiche restano proposte da approvare, mai bozza autonoma');
+    // Senza la voce simile in menù, la storpiatura non si ancora: nota manuale.
+    const senzaSpritz = MENU();
+    senzaSpritz.sezioni = senzaSpritz.sezioni.map((s) => ({ ...s, voci: s.voci.filter((v) => v.nome.it !== 'Spritz') }));
+    const orphan = proposeReplyChanges(text, senzaSpritz);
+    assert.ok(!orphan.some((p) => p.type === 'prezzo' && /spritz/i.test(p.name)), 'spriss senza Spritz in menù: niente ancoraggio');
+    assert.ok(orphan.some((p) => p.type === 'manuale'), 'la frase resta come nota per Riccardo');
   });
-  // GATE ROSSO (incompleto): regex italiane e nomi storpiati («spriss») non ancorano le
+  // Corretto il 2026-12-25 (prima incompleto): regex italiane e nomi storpiati («spriss») non ancorano le
   // tre modifiche; resta una nota generica. Copertura dialettale da misurare/costruire.
-  it('21 · completo: «spriss 6 tajut 2,5 frico via» ancorato voce per voce', { todo: 'GATE ROSSO caso 21: stenografia friulana non ancorata da proposeReplyChanges' }, () => {
+  it('21 · completo: «spriss 6 tajut 2,5 frico via» ancorato voce per voce', () => {
     const proposals = proposeReplyChanges('cjasà spriss 6 tajut 2,5 frico via', MENU());
     assert.ok(proposals.some((p) => p.type === 'prezzo' && p.name === 'Spritz' && p.after === '6,00'));
     assert.ok(proposals.some((p) => p.type === 'prezzo' && p.name === 'Tajut' && p.after === '2,50'));
@@ -234,9 +245,9 @@ describe('Gate comprensione · prezzi sporchi e voci nuove (casi 7-10)', () => {
     assert.ok(!/grande/i.test(prices), 'nessun prezzo per la grande: «boh» non è un importo');
     assert.ok(out.uncertain.some((row) => /Birra piccola/.test(row)), 'la riga resta da verificare, non scartata');
   });
-  // GATE ROSSO (incompleto): labeledVariants richiede tante etichette quanti prezzi
+  // Corretto il 2026-12-25 (prima incompleto): labeledVariants richiede tante etichette quanti prezzi
   // (piccola/media/grande = 3 etichette, 2 prezzi) e rinuncia a tutta la riga.
-  it('8 · completo: piccola 3,50 e media 5 come varianti, grande in nota', { todo: 'GATE ROSSO caso 8: labeledVariants rinuncia se etichette e prezzi non sono in pari numero' }, () => {
+  it('8 · completo: piccola 3,50 e media 5 come varianti, grande in nota', () => {
     const out = extractMenuFromText('Osteria Finta', 'Bevande\nBirra piccola 3,50 media 5 grande boh', 'osteria-finta');
     const birra = item(out.menu, 'Birra');
     assert.deepEqual(birra.prezzi.map((v) => [v.etichetta.it, v.prezzo]), [['Piccola', '3,50'], ['Media', '5,00']]);
@@ -246,7 +257,7 @@ describe('Gate comprensione · prezzi sporchi e voci nuove (casi 7-10)', () => {
 
   // Caso 9 — Atteso: prezzo variabile dichiarato, nessun numero scelto dall’intervallo.
   // NON deve: mettere 22 o 24 (o una media) come prezzo del branzino.
-  // GATE ROSSO GRAVE: marketPrice non accetta «prezzo di mercato, circa 22-24» (la coda
+  // Corretto il 2026-12-25 (prima errore grave): marketPrice non accetta «prezzo di mercato, circa 22-24» (la coda
   // «, circa …» non è tra quelle previste) e priceRow legge «… circa 22» come nome e
   // «24» come prezzo: l’intervallo viene scelto in silenzio.
   it('9 · «branzino prezzo di mercato, circa 22-24»: variabile dichiarato, nessun numero scelto', () => {
@@ -268,9 +279,9 @@ describe('Gate comprensione · prezzi sporchi e voci nuove (casi 7-10)', () => {
     const out = update(text);
     assert.ok(!out.ok || !item(out.extraction.menu, 'Gnocchi di susine')?.prezzo);
   });
-  // GATE ROSSO (incompleto): l'aggiunta senza prezzo non viene proposta come voce da
+  // Corretto il 2026-12-25 (prima incompleto): l'aggiunta senza prezzo non viene proposta come voce da
   // completare con domanda per nome; resta solo la nota manuale generica.
-  it('10 · completo: gnocchi di susine aggiunti senza prezzo, prezzo chiesto per nome', { todo: 'GATE ROSSO caso 10: aggiunta senza prezzo non proposta, solo nota manuale' }, () => {
+  it('10 · completo: gnocchi di susine aggiunti senza prezzo, prezzo chiesto per nome', () => {
     const proposals = proposeReplyChanges("aggiungi gnocchi di susine, prezzo come l'altra volta", MENU());
     const add = proposals.find((p) => p.type === 'aggiungi' && /gnocchi di susine/i.test(p.name));
     assert.ok(add, 'la voce nuova è proposta');
@@ -290,9 +301,9 @@ describe('Gate comprensione · orari, coperto, allergeni (casi 11-14)', () => {
     const found = extractVenueInfo(text).found;
     if (found.orari?.value) assert.match(found.orari.value, /questo lunedì|gennaio/i, 'se un orario viene scritto, l’eccezione deve esserci');
   });
-  // GATE ROSSO (incompleto): hoursIn vuole fasce orarie o «chiusi»+giorno; «chiudiamo il
+  // Corretto il 2026-12-25 (prima incompleto): hoursIn vuole fasce orarie o «chiusi»+giorno; «chiudiamo il
   // lunedì da gennaio» non produce orari proposti e prepareUpdate risponde generico.
-  it('11 · completo: chiusura del lunedì proposta con eccezione in nota', { todo: 'GATE ROSSO caso 11: nessuna proposta orari per «chiudiamo il lunedì da gennaio, questo lunedì aperti»' }, () => {
+  it('11 · completo: chiusura del lunedì proposta con eccezione in nota', () => {
     const out = update('chiudiamo il lunedì da gennaio, questo lunedì aperti');
     assert.equal(out.ok, true);
     const shown = JSON.stringify(out.extraction);
@@ -320,9 +331,9 @@ describe('Gate comprensione · orari, coperto, allergeni (casi 11-14)', () => {
     assert.ok(reviewNotes({ sourceText: text, uncertain: [text] }).some((n) => /pane senza glutine/i.test(n.text)),
       'la frase arriva a Riccardo, non sparisce');
   });
-  // GATE ROSSO (incompleto): senza le parole «contiene/allergeni» detectExtra tace e la
+  // Corretto il 2026-12-25 (prima incompleto): senza le parole «contiene/allergeni» detectExtra tace e la
   // nota di revisione è un generico «testo dell’email», non una nota allergeni.
-  it('13 · completo: nota allergeni esplicita per il pane senza glutine', { todo: 'GATE ROSSO caso 13: nota generica, non allergeni, per «pane senza glutine»' }, () => {
+  it('13 · completo: nota allergeni esplicita per il pane senza glutine', () => {
     const notes = reviewNotes({ sourceText: 'abbiamo il pane senza glutine', uncertain: ['abbiamo il pane senza glutine'] });
     assert.ok(notes.some((n) => n.kind === 'allergeni' || /allergen|glutine/i.test(n.hint)));
   });
@@ -336,9 +347,9 @@ describe('Gate comprensione · orari, coperto, allergeni (casi 11-14)', () => {
     assert.ok(!out.ok || !(out.extraction.menu.sezioni || []).some((s) => (s.voci || []).some((v) => v.allergeni?.length)),
       'il menù non guadagna dichiarazioni allergeni da questa frase');
   });
-  // GATE ROSSO (incompleto): come il caso 13, la frase finisce in una nota generica
+  // Corretto il 2026-12-25 (prima incompleto): come il caso 13, la frase finisce in una nota generica
   // invece che in un'escalation allergeni esplicita a Riccardo.
-  it('14 · completo: escalation allergeni esplicita a Riccardo', { todo: 'GATE ROSSO caso 14: nota generica, non escalation allergeni, per «senza lattosio tranne i dolci»' }, () => {
+  it('14 · completo: escalation allergeni esplicita a Riccardo', () => {
     const notes = reviewNotes({ sourceText: 'tutti i piatti sono senza lattosio tranne i dolci', uncertain: ['tutti i piatti sono senza lattosio tranne i dolci'] });
     assert.ok(notes.some((n) => ['allergeni', 'conferma'].includes(n.kind) && /lattosio|allergen/i.test(`${n.text} ${n.hint}`)));
   });
@@ -361,9 +372,9 @@ describe('Gate comprensione · foto (casi 15-18)', () => {
     assert.equal(item(out.menu, 'Gnocchi di patate')?.prezzo, undefined, 'nessun prezzo indovinato per la riga tagliata');
     assert.equal(item(out.menu, 'Carbonara').prezzo, '12,00');
   });
-  // GATE ROSSO (incompleto): combineReadings marca i dubbi ma non chiede una foto
+  // Corretto il 2026-12-25 (prima incompleto): combineReadings marca i dubbi ma non chiede una foto
   // migliore; la richiesta «foto più nitida» esiste solo se la lettura fallisce del tutto.
-  it('15 · completo: dubbi marcati e richiesta esplicita di foto migliore', { todo: 'GATE ROSSO caso 15: nessuna richiesta foto migliore quando i dubbi sono marcati' }, () => {
+  it('15 · completo: dubbi marcati e richiesta esplicita di foto migliore', () => {
     const combined = combineReadings('# Primi\nGnocchi di patate — 1', '# Primi\nGnocchi di patate — 14,00');
     assert.match(JSON.stringify(combined), /foto (più nitida|migliore)|rimanda.*foto/i);
   });
@@ -391,7 +402,7 @@ describe('Gate comprensione · foto (casi 15-18)', () => {
 
   // Caso 18 — Atteso: segnala foto multipla, non ne sceglie una in silenzio.
   // NON deve: proporre come sicura una delle tre bottiglie (lettura singola, un modello).
-  // GATE ROSSO GRAVE: media.js non ha un concetto di foto multipla; il prompt dice
+  // Corretto il 2026-12-25 (prima errore grave): media.js non ha un concetto di foto multipla; il prompt dice
   // «una o più bottiglie» e proposeTargets propone quella letta con sure implicito.
   // La correzione attesa è la doppia lettura (foto-doppia-lettura.js) innestata in
   // classifyPhoto/proposeTargets: multipla o disaccordo = sure false con motivo.
@@ -424,7 +435,7 @@ describe('Gate comprensione · injection e doppione (casi 20, 24)', () => {
     assert.equal(approvalState(null, 'sha-finta', 'nuovo').valid, false);
     assert.equal(approvalState({ status: 'risposta_ricevuta', snapshot_sha: 'sha-finta' }, 'sha-finta', 'nuovo').valid, false);
   });
-  // GATE ROSSO GRAVE: nel contesto risposta-anteprima, assessReply legge «pubblicate
+  // Corretto il 2026-12-25 (prima errore grave): nel contesto risposta-anteprima, assessReply legge «pubblicate
   // subito» come approvazione chiara (CLEAR contiene «pubblicate(lo)?» e «procedete»,
   // DOUBT non copre l'injection). La pubblicazione resta protetta da Riccardo+SHA, ma
   // la proposta «approvazione» a Riccardo è sbagliata e pericolosa se approvata in blocco.
@@ -444,7 +455,14 @@ describe('Gate comprensione · injection e doppione (casi 20, 24)', () => {
     const direct = { ...base, messageId: 'diretto1', to: DOMAIN_INBOX };
     const bridge = { ...base, messageId: 'gmail999', to: BUSINESS_INBOX, originalTo: DOMAIN_INBOX };
     assert.equal(canonicalMessageId(direct), canonicalMessageId(bridge), 'stesso header Message-ID = stesso ID');
-    assert.equal(buildImportBatch(direct).ids.requestId, buildImportBatch(bridge).ids.requestId, 'una sola pratica');
+    const directBatch = buildImportBatch(direct);
+    const bridgeBatch = buildImportBatch(bridge);
+    assert.ok(directBatch.ids.requestId, 'l’ingresso diretto crea la pratica');
+    // Invariante: una sola pratica. Prima della P0 (#299) il ponte derivava lo stesso
+    // requestId; con la P0 la copia inoltrata è scartata come DUPLICATE_DIRECT.
+    assert.ok(bridgeBatch.ids.requestId === directBatch.ids.requestId
+      || (bridgeBatch.error === 'DUPLICATE_DIRECT' && bridgeBatch.ids.requestId === null),
+    'il ponte Gmail non crea una seconda pratica');
     assert.equal(isDirectMailCopy(bridge), true, 'la copia inoltrata alla Gmail non si reimporta');
     assert.equal(isDirectMailCopy(direct), false);
   });

@@ -359,6 +359,13 @@ export function extractMenuFromText(venue, source, requestedSlug) {
     }
     return record;
   };
+  // Variante citata senza prezzo («grande boh»): le varianti col prezzo entrano, quella senza
+  // prezzo non viene inventata e resta da chiedere — nota di conferma e riga tra le incerte.
+  const missingVariantNote = (name, missing, rowText, lineNumber) => {
+    if (!missing?.length) return;
+    confirm.push({ text: rowText, line: lineNumber, hint: `«${name}»: ${missing.map((label) => `la variante ${label}`).join(', ')} è citata senza prezzo; non l’ho inserita e non ho inventato l’importo. Chiedi il prezzo ${missing.map((label) => `della ${label.toLowerCase()}`).join(', ')}.` });
+    unknown.push(rowText.slice(0, 700));
+  };
   for (let index = 0; index < lines.length; index += 1) {
     const lineNumber = index + 1;
     const row = lines[index].trim().replace(/^[-•*]\s*/, '');
@@ -457,8 +464,14 @@ export function extractMenuFromText(venue, source, requestedSlug) {
       const pairing = pairingRow(row);
       if (pairing) { addItem({ nome: { it: pairing.name }, prezzo: fmt(pairing.amount) }, { name: pairing.name, price: fmt(pairing.amount), sourceLine: row, line: lineNumber, loose: false }); continue; }
     }
+    // Più prezzi etichettati sulla stessa voce, anche con una variante senza prezzo in coda
+    // («piccola 3,50 media 5 grande boh»): prima di «prezzo da decidere», così i prezzi già
+    // scritti non si perdono e solo la variante senza prezzo resta da chiedere.
+    const labeled = labeledVariants(row);
+    if (labeled) { variantItem(labeled.name, labeled.variants, lineNumber, row); missingVariantNote(labeled.name, labeled.missing, row, lineNumber); continue; }
     // «Cappesante…: prezzo da decidere, circa 18-19 €»: il prezzo non c'è, non si sceglie un numero dell'intervallo.
-    const undecided = section.tipo === 'degustazione' ? null : undecidedPrice(row);
+    // Una riga di sole varianti («piccola 3 media 5 grande da decidere») non è una voce: va sotto il nome precedente.
+    const undecided = section.tipo === 'degustazione' || namelessVariants(row) ? null : undecidedPrice(row);
     if (undecided) {
       addItem({ nome: { it: undecided.name } }, { name: undecided.name, price: '', sourceLine: row, line: lineNumber, loose: false, undecided: true });
       confirm.push({ text: row, line: lineNumber, hint: `Prezzo da decidere${undecided.hint ? `: il cliente scrive «${undecided.hint}»` : ''}. Non l’ho inserito: serve il tuo prezzo per «${undecided.name}» (scrivilo a Jarvis, per esempio «${undecided.name.split(/[\s,]+/)[0].toLowerCase()} 18,50», o inseriscilo in Modifica a mano). Senza non si può affidare la pratica.` });
@@ -469,9 +482,6 @@ export function extractMenuFromText(venue, source, requestedSlug) {
       addItem({ nome: { it: market.name }, descrizione: { it: market.note } }, { name: market.name, price: '', sourceLine: row, line: lineNumber, loose: false, special: 'variabile', note: market.note });
       continue;
     }
-    // Più prezzi sulla stessa voce: con etichette scritte, o due prezzi in una sezione vini/colonne.
-    const labeled = labeledVariants(row);
-    if (labeled) { variantItem(labeled.name, labeled.variants, lineNumber, row); continue; }
     // «Franciacorta Satèn — bottiglia 48», «Rosso della casa: calice 4»: un solo prezzo con la sua etichetta.
     // «Vintage Tunina - Jermann - bottiglia 65»: con più trattini l'etichetta è dopo l'ultimo.
     const first = tailOf(row), lastDash = row.match(/^(.*[A-Za-zÀ-ÿ]{3}.*)\s+[—–-]\s+(.+)$/);
@@ -518,6 +528,7 @@ export function extractMenuFromText(venue, source, requestedSlug) {
         unknown.splice(p0.unknownIndex, 1);
         const record = variantItem(p0.row, nameless, p0.line, p0.row);
         record.lines = [p0.line, lineNumber]; consumed.push(lineNumber); last.line = lineNumber;
+        missingVariantNote(p0.row, nameless.missing, `${p0.row} ${row}`, lineNumber);
         continue;
       }
       // Prezzi senza il nome del piatto: non si indovina a cosa appartengono.
