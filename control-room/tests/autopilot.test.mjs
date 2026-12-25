@@ -62,7 +62,7 @@ async function call(db, path, payload, extra = {}) {
 const action = (db, type, payload) => call(db, 'actions', { type, payload });
 
 import { buildImportBatch } from '../staging/gmail-import.mjs';
-import { autopilotMessage, autopilotPreview } from '../cloudflare/functions/_lib/autopilot.js';
+import { autopilotMessage, autopilotPlan, autopilotPreview, classifyRequest } from '../cloudflare/functions/_lib/autopilot.js';
 
 const email = (messageId, subject, text) => ({ messageId, from: 'locale@example.com', to: 'renmenu1569@gmail.com', subject, text,
   receivedAt: '2026-10-02T18:00:00Z', relevant: true, bodyComplete: true, hasAttachments: false, attachmentNames: [], ambiguous: false });
@@ -121,5 +121,47 @@ describe('Autopilota di Jarvis', () => {
     const photoOnly = autopilotMessage('Nuovo menu', { kind: 'nuovo', venue: 'Osteria Foto', categoryLabel: 'Nuovo menu Standard', items: 0, notes: [], extras: [], ai: null }, 'bozza');
     assert.doesNotMatch(photoOnly, /0 piatti letti/);
     assert.match(photoOnly, /da verificare in Revisione/);
+  });
+});
+
+// Gate comprensione casi 1, 2, 19 (2026-12-25): non-regressione dei fix in autopilot.js.
+describe('Gate comprensione · casi 1, 2, 19', () => {
+  it('1 · «quello normale da 25» è Standard con bozza; «25» fuori contesto piano non inventa nulla', () => {
+    const text = 'ciao vorrei il menu col qr, quello normale da 25\nLocale: Osteria Finta';
+    assert.equal(classifyRequest('', text).plan, 'standard');
+    assert.equal(classifyRequest('', text).category, 'nuovo_standard');
+    assert.equal(autopilotPlan({ subject: '', source_text: text }).action, 'bozza');
+    assert.equal(classifyRequest('', 'vorrei il menu col qr da 25\nLocale: Osteria Finta').plan, 'standard');
+    for (const other of [
+      'vorrei un menu per 25 coperti\nLocale: Osteria Finta',
+      'vorrei il menu da 25 coperti\nLocale: Osteria Finta',
+      'vorrei il menu per il 25 dicembre\nLocale: Osteria Finta',
+      'nel menu la carbonara da 25\nLocale: Osteria Finta',
+      'menu degustazione da 25\nLocale: Osteria Finta',
+      'quello normale da 25,50\nLocale: Osteria Finta'
+    ]) assert.equal(classifyRequest('', other).plan, null, other);
+  });
+  it('2 · indizio Premium nella proposta, piano mai inventato e nessuna bozza', () => {
+    const text = "mettimi quello bello con le foto delle bottiglie come l'altro locale\nLocale: Osteria Finta";
+    const preview = autopilotPreview({ subject: '', source_text: text });
+    assert.equal(preview.plan, null);
+    assert.notEqual(preview.action, 'bozza');
+    assert.match(`${preview.why || ''} ${(preview.brief || []).join(' ')}`, /premium/i);
+    // Piano già scritto o semplice aggiornamento foto: nessun indizio aggiunto.
+    const standard = autopilotPreview({ subject: '', source_text: "vorrei il menu standard con le foto delle bottiglie come l'altro locale\nLocale: Osteria Finta" });
+    assert.equal(standard.plan, 'standard');
+    assert.doesNotMatch((standard.brief || []).join(' '), /indizio premium/i);
+    const update = autopilotPreview({ subject: '', source_text: 'aggiungi le foto delle bottiglie alla carta dei vini\nLocale: Osteria Finta' });
+    assert.doesNotMatch((update.brief || []).join(' '), /indizio premium/i);
+  });
+  it('19 · copia dal fratello/altro locale: stop esplicito, nessuna bozza anche con piano scritto', () => {
+    const plan = autopilotPlan({ subject: '', source_text: 'copia il menù di mio fratello e cambia il nome\nLocale: Osteria Finta' });
+    assert.notEqual(plan.action, 'bozza');
+    assert.match(plan.why, /fratello|altro locale|copia/i);
+    const withPlan = autopilotPlan({ subject: '', source_text: "copia il menu standard dell'altro locale e cambia il nome\nLocale: Osteria Finta" });
+    assert.notEqual(withPlan.action, 'bozza');
+    assert.match(withPlan.why, /altro locale/i);
+    const own = autopilotPlan({ subject: '', source_text: 'vi mando una copia del menu\nLocale: Osteria Finta' });
+    assert.doesNotMatch(own.why, /altro locale/i, 'la copia del proprio menu non è uno stop dati altrui');
   });
 });

@@ -23,6 +23,9 @@ const RULES = [
   ['lingue', /\b(?:inglese|tedesc\w*|frances\w*|spagnol\w*|slovenian?\w*|english|traduzion\w*)\b/, 'Lingue: il cliente le chiede qui, controlla quelle della bozza.']
 ];
 const PROSE = /\b(?:buongiorno|buonasera|salve|ciao|grazie|cordiali|saluti|distinti|gentil\w*|vi scrivo|ecco|allego|allegat\w*|ci ha parlato|siamo il|siamo la|siamo un)\b/;
+// Dichiarazione «senza glutine/lattosio/…» del locale (gate casi 13-14): è una dichiarazione
+// allergeni da confermare con Riccardo, mai un badge o una dichiarazione in blocco automatica.
+const ALLERGEN_FREE = /\bsenza\s+(?:glutine|lattosio|latte|uova|uovo|crostacei|molluschi|pesce|arachidi|soia|frutta a guscio|noci|nocciole|mandorle|sedano|senape|sesamo|solfiti|lupini|allergeni)\b|\b(?:gluten|lactose)[ -]?free\b|\b(?:adatt\w+|per)\s+(?:ai\s+)?celiaci\b/;
 
 /**
  * @param {{ sourceText?: string, uncertain?: string[], extracted?: Array<{name?: string, line?: number}>, mode?: string }} input
@@ -49,11 +52,12 @@ export function reviewNotes({ sourceText = '', uncertain = [], extracted = [], m
   }
   const classify = (text, line) => {
     const t = norm(text);
+    const rules = RULES.filter(([name, rx]) => rx.test(t) && !(name === 'contatti' && RULES.some(([n, r]) => ['galleria', 'schede', 'storia'].includes(n) && r.test(t)) && !/@|\d{3}/.test(t)));
+    if (ALLERGEN_FREE.test(t)) return { kind: 'allergeni', also: rules.map((r) => r[0]).filter((k) => k !== 'allergeni'), text, hint: `Dichiarazione allergeni del locale («${text.slice(0, 80)}»): non inserita nel menu, nessun badge automatico e nessuna dichiarazione in blocco. Conferma tu con il locale a quali voci si riferisce prima di dichiararla.`, line };
     const dish = dishKeys.find((key) => t.includes(key));
     if (dish && /\d/.test(t)) return { kind: 'correzione', text, hint: `Possibile correzione per un piatto già in bozza («${dish}»): controlla il prezzo e correggilo tu.`, line };
     const theme = themeFromText(text);
     if (theme) return { kind: 'tema', text, hint: 'Tema grafico richiesto: già proposto nella bozza, confermalo.', line };
-    const rules = RULES.filter(([name, rx]) => rx.test(t) && !(name === 'contatti' && RULES.some(([n, r]) => ['galleria', 'schede', 'storia'].includes(n) && r.test(t)) && !/@|\d{3}/.test(t)));
     if (rules.length) return { kind: rules[0][0], also: rules.slice(1).map((r) => r[0]), text, hint: rules.map((r) => r[2]).join(' '), line };
     const inside = false; // (comportamento storico: «dentro il menu» non è mai stato attivo)
     const short = text.length <= 90 && !/[.?!]$/.test(text) && !PROSE.test(t);
@@ -97,7 +101,7 @@ export function reviewNotes({ sourceText = '', uncertain = [], extracted = [], m
 }
 
 const INFO = { coperto: 'Coperto', telefono: 'Telefono', whatsapp: 'WhatsApp (pulsante «Prenota»)', recensioni: 'Link per le recensioni', orari: 'Orari', instagram: 'Instagram', facebook: 'Facebook', indirizzo: 'Indirizzo', ferie: 'Chiusura per ferie' };
-export const NOTE_LABELS = { premium: 'Premium su misura', inserito: 'Inserito da Jarvis', conferma: 'Da confermare', piatto: 'Righe del menu non lette', correzione: 'Correzioni da applicare', foto: 'Righe dubbie delle foto', piano: 'Piano', tema: 'Tema grafico', coperto: 'Coperto', orari: 'Orari', contatti: 'Contatti', allergeni: 'Allergeni', lingue: 'Lingue', testo: 'Altro testo dell’email', preventivo: 'Domanda su prezzi e tempi', ferie: 'Chiusura per ferie', storia: 'Storia del locale', galleria: 'Foto e galleria', schede: 'Schede dei vini', dicitura: 'Dicitura richiesta', stile: 'Stile richiesto', logo: 'Logo', allegati: 'Allegati citati', servizio: 'Servizio compreso' };
+export const NOTE_LABELS = { premium: 'Premium su misura', inserito: 'Inserito da Jarvis', conferma: 'Da confermare', piatto: 'Righe del menu non lette', correzione: 'Correzioni da applicare', foto: 'Righe dubbie delle foto', piano: 'Piano', tema: 'Tema grafico', tipologia: 'Tipologia locale', coperto: 'Coperto', orari: 'Orari', contatti: 'Contatti', allergeni: 'Allergeni', lingue: 'Lingue', testo: 'Altro testo dell’email', preventivo: 'Domanda su prezzi e tempi', ferie: 'Chiusura per ferie', storia: 'Storia del locale', galleria: 'Foto e galleria', schede: 'Schede dei vini', dicitura: 'Dicitura richiesta', stile: 'Stile richiesto', logo: 'Logo', allegati: 'Allegati citati', servizio: 'Servizio compreso' };
 
 /** Riassunto breve per Telegram/notifiche: prima le cose che richiedono un intervento. */
 export function notesSummary(notes, max = 6, { preview = false } = {}) {

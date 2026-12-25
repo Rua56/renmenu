@@ -59,19 +59,32 @@ export function labeledVariants(row) {
   if (!/[A-Za-zÀ-ÿ]{3}/.test(name) || STOP.test(name)) return null;
   const tokens = [...prices.map((p) => ({ ...p, type: 'p' })), ...tags.filter((t) => t.start >= firstToken).map((t) => ({ ...t, type: 'l' }))].sort((a, b) => a.start - b.start);
   for (let i = 1; i < tokens.length; i += 1) if (!glue(row.slice(tokens[i - 1].end, tokens[i].start))) return null;
-  if (!glue(row.slice(tokens.at(-1).end))) return null;
+  // Coda dopo l'ultima etichetta: solo colla, oppure il prezzo mancante detto a parole
+  // («grande boh», «grande: prezzo da decidere»). Altre parole: la riga non si indovina.
+  const tail = row.slice(tokens.at(-1).end);
+  const missingTail = /^[\s:—–\-/,.()[\]]*(?:boh|da\s+(?:decidere|definire|confermare|chiedere)|prezzo\s+da\s+(?:decidere|definire|confermare)|non\s+(?:lo\s+)?so|tbd|n\.?\s?d\.?|\?+)?\s*[.!?]*\s*$/i.test(tail);
+  if (!glue(tail) && !missingTail) return null;
   // Abbinamento: etichetta subito prima del prezzo («calice 5») o subito dopo («5 € al calice»), stesso schema per tutta la riga.
   const before = tokens[0].type === 'l';
+  // Etichette in più solo in coda, dopo l'ultimo prezzo («piccola 3,50 media 5 grande boh»):
+  // le varianti col prezzo entrano, quelle senza prezzo tornano in `missing` per la nota a
+  // Riccardo. Un'etichetta in più in mezzo alla riga è ambigua: si rinuncia a tutta la riga.
+  const extra = tokens.filter((t) => t.type === 'l').length - prices.length;
+  if (extra < 0 || (!extra && !glue(tail))) return null;
+  const pricedTokens = before ? tokens.slice(0, tokens.map((t) => t.type).lastIndexOf('p') + 1) : tokens.slice(0, prices.length * 2);
+  const missing = tokens.slice(pricedTokens.length).filter((t) => t.type === 'l').map((t) => t.label);
+  if (missing.length !== extra || pricedTokens.length + missing.length !== tokens.length) return null;
   const variants = [];
-  for (let i = 0; i < tokens.length; i += 1) {
-    if (tokens[i].type !== 'p') continue;
-    const tag = before ? tokens[i - 1] : tokens[i + 1];
+  for (let i = 0; i < pricedTokens.length; i += 1) {
+    if (pricedTokens[i].type !== 'p') continue;
+    const tag = before ? pricedTokens[i - 1] : pricedTokens[i + 1];
     if (!tag || tag.type !== 'l') return null;
-    variants.push({ label: tag.label, amount: tokens[i].amount });
+    variants.push({ label: tag.label, amount: pricedTokens[i].amount });
   }
-  if (variants.length < 2 || new Set(variants.map((v) => v.label)).size !== variants.length || tokens.filter((t) => t.type === 'l').length !== variants.length) return null;
+  if (variants.length < 2 || new Set(variants.map((v) => v.label)).size !== variants.length || pricedTokens.filter((t) => t.type === 'l').length !== variants.length) return null;
+  if (new Set(missing).size !== missing.length || missing.some((label) => variants.some((v) => v.label === label))) return null;
   if (!variants.every((v) => positive(v.amount))) return null;
-  return { name, variants, inferred: false };
+  return { name, variants, inferred: false, ...(missing.length ? { missing } : {}) };
 }
 
 /** Due prezzi senza etichetta («Friulano 5/40», «Friulano 5,00 40,00»): solo in una sezione vini o con le colonne dichiarate. */
@@ -127,7 +140,9 @@ export function namelessVariants(row) {
   const tags = labels(row);
   if (!tags.length || tags[0].start > 1) return null;
   const parsed = labeledVariants(`Xyzw ${row}`);
-  return parsed && parsed.name === 'Xyzw' ? parsed.variants : null;
+  if (!parsed || parsed.name !== 'Xyzw') return null;
+  if (parsed.missing) parsed.variants.missing = parsed.missing;
+  return parsed.variants;
 }
 export function labelOnlyRow(row) {
   const prices = amounts(row), tags = labels(row);
@@ -248,12 +263,14 @@ export function undecidedPrice(row) {
   return { name: m[1].replace(/[\s—–\-:,]+$/, '').trim(), hint };
 }
 
-/** «Branzino…: prezzo al mercato, cambia ogni giorno»: prezzo variabile, scritto dal cliente. */
-const MARKET = /^(.{2,150}?)\s*[—–\-:,]\s*\(?\s*(?:il\s+)?(?:prezzo\s+)?(?:al\s+mercato|di\s+mercato|secondo\s+(?:il\s+)?mercato|variabile|stagionale|a\s+seconda\s+(?:del\s+)?(?:mercato|pescato)|secondo\s+(?:il\s+)?pescato|secondo\s+disponibilit[àa]|chiedere\s+(?:al\s+)?(?:cameriere|personale|staff|banco)|chiedi\s+(?:al\s+)?(?:cameriere|personale)|su\s+richiesta)(?:\s*[,;]\s*(?:cambia|varia|dipende|che\s+cambia)[^()]{0,60})?\s*\)?\.?$/i;
+/** «Branzino…: prezzo al mercato, cambia ogni giorno», «Branzino prezzo di mercato, circa 22-24»:
+ *  prezzo variabile, scritto dal cliente. Un intervallo indicativo («circa 22-24») non è un prezzo:
+ *  nessun numero dell'intervallo viene scelto, la voce resta senza prezzo con la nota variabile. */
+const MARKET = /^(.{2,150}?)(?:\s*[—–\-:,]\s*|\s+(?=(?:il\s+)?prezzo\s+(?:di\s+mercato|al\s+mercato|variabile|secondo\b|a\s+seconda\b|a\s+peso|al\s+(?:kg|chilo)))|\s+(?=(?:secondo\s+(?:il\s+|la\s+)?(?:mercato|pescato|stagione)|a\s+seconda\s+del(?:la)?\b)))\(?\s*(?:il\s+)?(?:prezzo\s+)?(?:al\s+mercato|di\s+mercato|secondo\s+(?:il\s+)?mercato|variabile|stagionale|a\s+seconda\s+(?:del\s+)?(?:mercato|pescato)|secondo\s+(?:il\s+)?pescato|secondo\s+(?:la\s+)?stagione|secondo\s+disponibilit[àa]|a\s+peso|al\s+kg|al\s+chilo|all'etto|chiedere\s+(?:al\s+)?(?:cameriere|personale|staff|banco)|chiedi\s+(?:al\s+)?(?:cameriere|personale)|su\s+richiesta)(?:\s*[,;]\s*(?:cambia|varia|dipende|che\s+cambia)[^()]{0,60}|\s*[,;(\-]?\s*(?:circa|intorno\s+a|indicativamente|più\s+o\s+meno|tra|fra)?\s*(?:€\s*)?\d{1,4}(?:[,.]\d{1,2})?\s*(?:[-–—/]|e|a)\s*(?:€\s*)?\d{1,4}(?:[,.]\d{1,2})?\s*(?:€|euro|eur)?(?:\s+circa)?|\s*[,;(\-]?\s*(?:circa|intorno\s+a|indicativamente|più\s+o\s+meno)\s*(?:€\s*)?\d{1,4}(?:[,.]\d{1,2})?\s*(?:€|euro|eur)?)?\s*\)?\.?$/i;
 export function marketPrice(row) {
   const m = String(row || '').match(MARKET);
   if (!m || !/[A-Za-zÀ-ÿ]{3}/.test(m[1]) || /\d/.test(m[1].replace(/\b(?:19|20)\d{2}\b/g, ''))) return null;
-  const why = /pescato/i.test(row) ? 'Prezzo variabile secondo il pescato del giorno' : /chiedere|chiedi|richiesta|disponibil/i.test(row) ? 'Prezzo da chiedere al personale' : 'Prezzo secondo il mercato del giorno';
+  const why = /pescato/i.test(row) ? 'Prezzo variabile secondo il pescato del giorno' : /chiedere|chiedi|richiesta|disponibil/i.test(row) ? 'Prezzo da chiedere al personale' : /stagion/i.test(row) && !/mercato/i.test(row) ? 'Prezzo variabile secondo la stagione' : /peso|kg|chilo|etto/i.test(row) && !/mercato/i.test(row) ? 'Prezzo a peso, chiedere al personale' : /variabile/i.test(row) && !/mercato/i.test(row) ? 'Prezzo variabile, chiedere al personale' : 'Prezzo secondo il mercato del giorno';
   // Le parole della titolare, se dicono chiaramente che il prezzo varia: «Prezzo al mercato, cambia ogni giorno».
   const said = String(row).slice(String(row).indexOf(m[1]) + m[1].length).replace(/^\s*[—–\-:,]\s*\(?\s*/, '').replace(/[)\s.]+$/, '').replace(/^(?:il\s+)?prezzo\s+/i, '').trim();
   const verbatim = /^(?:al\s+mercato|di\s+mercato|secondo\s+(?:il\s+)?(?:mercato|pescato)|variabile|a\s+seconda\s+(?:del\s+)?(?:mercato|pescato))/i.test(said) && said.length <= 90 && !/\d/.test(said);

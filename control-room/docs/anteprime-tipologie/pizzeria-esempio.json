@@ -1,0 +1,184 @@
+{
+ "id": "pizzeria-esempio",
+ "lingue": [
+  "it"
+ ],
+ "nome": "Pizzeria Esempio (locale finto)",
+ "note": {
+  "it": "Fixture finta: le foto sono segnaposto presi da menus/media/ già presenti nel repo, non raffigurano queste pizze."
+ },
+ "orari": {
+  "it": "Tutti i giorni 18–23 (esempio)"
+ },
+ "sezioni": [
+  {
+   "descrizione": {
+    "it": "Qui il locale vero scrive il suo impasto e i suoi tempi di lievitazione: in anteprima questa descrizione diventa il riquadro in evidenza. Testo di esempio, nessun dato reale."
+   },
+   "nome": {
+    "it": "Scegli l'impasto"
+   },
+   "voci": [
+    {
+     "nome": {
+      "it": "Impasto classico (esempio)"
+     },
+     "descrizione": {
+      "it": "La base di tutte le pizze di esempio, senza sovrapprezzo."
+     },
+     "tag": [
+      "top"
+     ]
+    },
+    {
+     "nome": {
+      "it": "Impasto integrale (esempio)"
+     },
+     "descrizione": {
+      "it": "Sovrapprezzo di esempio: + € 1,50, dichiarato qui dal locale vero."
+     }
+    },
+    {
+     "nome": {
+      "it": "Impasto senza glutine (esempio)"
+     },
+     "descrizione": {
+      "it": "Sovrapprezzo di esempio: + € 2,50. Badge evidente solo dal tag nei dati."
+     },
+     "tag": [
+      "gf"
+     ]
+    }
+   ]
+  },
+  {
+   "descrizione": {
+    "it": "Formati e prezzi di esempio: Classica e Maxi devono leggersi come pastiglie allineate."
+   },
+   "nome": {
+    "it": "Pizze classiche"
+   },
+   "voci": [
+    {
+     "allergeni": [
+      "1",
+      "7"
+     ],
+     "descrizione": {
+      "it": "Pomodoro · mozzarella · basilico · olio extravergine (ingredienti di esempio, al centro della voce)."
+     },
+     "foto": "../menus/media/6a19780cac2b0c72688b2ab0c655660da3cc6850677c53f8df86f2ca888419fa.jpg",
+     "nome": {
+      "it": "Margherita (esempio)"
+     },
+     "prezzi": [
+      {
+       "etichetta": {
+        "it": "Classica"
+       },
+       "prezzo": "8,00"
+      },
+      {
+       "etichetta": {
+        "it": "Maxi"
+       },
+       "prezzo": "14,00"
+      }
+     ],
+     "tag": [
+      "top"
+     ]
+    },
+    {
+     "allergeni": [
+      "1",
+      "7"
+     ],
+     "descrizione": {
+      "it": "Pomodoro · mozzarella · salame piccante · miele (ingredienti di esempio). Senza foto."
+     },
+     "nome": {
+      "it": "Diavola (esempio)"
+     },
+     "prezzi": [
+      {
+       "etichetta": {
+        "it": "Classica"
+       },
+       "prezzo": "10,00"
+      },
+      {
+       "etichetta": {
+        "it": "Maxi"
+       },
+       "prezzo": "17,00"
+      }
+     ],
+     "tag": [
+      "spicy"
+     ]
+    },
+    {
+     "allergeni": [
+      "7"
+     ],
+     "descrizione": {
+      "it": "Il badge senza glutine è evidente solo perché il tag gf è nei dati: mai dedotto."
+     },
+     "nome": {
+      "it": "Margherita senza glutine (esempio)"
+     },
+     "prezzo": "11,00",
+     "tag": [
+      "gf"
+     ]
+    },
+    {
+     "foto": "../menus/media/ba2fd3c6f3604e9ac5e823c18837f771e0ebfefc233012048a9f153be35fa1cb.jpg",
+     "nome": {
+      "it": "Verdure grigliate senza glutine (esempio)"
+     },
+     "prezzi": [
+      {
+       "etichetta": {
+        "it": "Classica"
+       },
+       "prezzo": "12,00"
+      },
+      {
+       "etichetta": {
+        "it": "Maxi"
+       },
+       "prezzo": "19,00"
+      }
+     ],
+     "tag": [
+      "gf",
+      "veg"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": {
+    "it": "Bibite"
+   },
+   "voci": [
+    {
+     "nome": {
+      "it": "Acqua (esempio)"
+     },
+     "prezzo": "2,00"
+    }
+   ],
+   "descrizione": {
+    "it": "Abbinamenti dichiarati dal locale (esempio): con la Diavola, una bibita fresca di questo menù."
+   }
+  }
+ ],
+ "sottotitolo": {
+  "it": "Ingredienti al centro, pizza dal forno (testo di esempio)."
+ },
+ "tema": "terracotta",
+ "tipologia": "pizzeria"
+}

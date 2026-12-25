@@ -110,7 +110,9 @@ function addressIn(text) {
 export function coverIn(text) {
   const t = plain(text);
   if (!/\bcoperto\b/.test(t)) return null;
-  if (/\b(?:non|niente|senza|togli\w*|toglie\w*|rimuov\w*|elimin\w*|nessun)\b[^.]{0,30}\bcoperto\b|\bcoperto\b[^.]{0,20}\b(?:gratis|gratuito|non c'e|non ce)\b/.test(t)) return { doubt: 'Frase sul coperto negativa o da togliere: decidi tu.' };
+  // «gratis» subito dopo «coperto» nega il coperto; «il coperto 2 euro, bambini gratis» no:
+  // lì gratis è dei bambini (precisazione riferita sotto), l'importo resta quello scritto.
+  if (/\b(?:non|niente|senza|togli\w*|toglie\w*|rimuov\w*|elimin\w*|nessun)\b[^.]{0,30}\bcoperto\b|\bcoperto\b\s*(?:e|:|=|-|—)?\s*(?:gratis|gratuito|non c'e|non ce)\b/.test(t)) return { doubt: 'Frase sul coperto negativa o da togliere: decidi tu.' };
   // Numeri che non sono importi: età («sotto i 6 anni»), persone, ore.
   const notMoney = /^\s*(?:anni|anno|mesi|persone|ore|tavol)/;
   const amounts = [...t.matchAll(/(\d{1,2})(?:[,.](\d{1,2}))?\s*(?:€|euro|eur)?/g)].filter((m) => !/\d[:.]\d{2}\s*[-–]/.test(t.slice(m.index, m.index + 8))
@@ -131,7 +133,9 @@ function hoursIn(text) {
   const timeLike = TIME.test(t) || /\bdalle\s+\d{1,2}/.test(t);
   const daysLike = new RegExp(`\\b(?:${DAYS})\\b|tutti i giorni|ogni giorno|feriali|festivi|weekend`).test(t);
   const hoursWord = /\b(?:orari|orario|aperti|aperto|apertura|apriamo|chiusi|chiuso|chiusura|chiudiamo|pranzo|cena)\b/.test(t);
-  if (!(timeLike && (hoursWord || daysLike)) && !(hoursWord && daysLike && /\bchius\w*/.test(t))) return null;
+  // Anche «chiudiamo il lunedì da gennaio, questo lunedì aperti»: chiusura settimanale senza
+  // fasce orarie. Il valore resta la frase com'è scritta, eccezione compresa: nessun orario inventato.
+  if (!(timeLike && (hoursWord || daysLike)) && !(hoursWord && daysLike && /\bchi(?:us|ud)\w*/.test(t))) return null;
   let value = String(text).replace(/^\s*(?:siamo\s+)?(?:aperti|apriamo|(?:i\s+|gli\s+)?(?:nuovi\s+)?orari(?:o)?(?: nuovi| di apertura)?(?:\s+(?:sono|diventano|cambiano in))?)\s*[:\-–]?\s*/i, '').replace(/^\s*(?:i nostri orari sono|gli orari sono|l'orario è)\s*/i, '').replace(/[.;]\s*$/, '').trim();
   value = value.charAt(0).toUpperCase() + value.slice(1);
   return { value };
@@ -197,7 +201,10 @@ export function extractVenueInfo(sourceText, { protectedWords = [] } = {}) {
     const sameBlock = hours.every((h, i) => !i || h.line - hours[i - 1].line <= 2);
     // Orari riscritti in modo ordinato (italiano e inglese) quando giorni e fasce sono chiari; altrimenti restano come scritti.
     const written = hours.map((h) => h.value).join(', ');
-    const tidy = sameBlock ? normalizeHours({ text: written }) : null;
+    // Eccezione o decorrenza («questo lunedì aperti», «da gennaio»): la riscrittura ordinata le
+    // perderebbe e contraddirebbe il cliente. In quel caso gli orari restano come scritti.
+    const qualified = /\bquest[oa]\s+(?:lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)\b|\beccezion\w*\b|\bda\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|domani)\b|\bdal\s+\d{1,2}\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/.test(plain(written));
+    const tidy = sameBlock && !qualified ? normalizeHours({ text: written }) : null;
     found.orari = sameBlock
       ? { value: tidy ? tidy.it : written.slice(0, 200), ...(tidy ? { en: tidy.en } : {}), clauses: hours.map((h) => h.clause), line: hours[0].line, source: hours.map((h) => h.source).filter((s, i, a) => a.indexOf(s) === i).join(' / '), fixed: hours.some((h) => h.fixed) }
       : { doubt: `Orari scritti in punti diversi dell’email (righe ${hours.map((h) => h.line).join(', ')}): controllali tu.`, line: hours[0].line, source: hours[0].source, fixed: false };

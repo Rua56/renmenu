@@ -464,7 +464,11 @@ export function combineReadings(first, second, third = '', { strict = false } = 
     doubts.push(`${DOUBT} ${other.name}${other.course ? ' (portata del percorso)' : `: letto ${priceText(other)}`} solo nella seconda lettura`);
     if (!other.course) checks.push({ line: doubts.at(-1), section: B.sections[other.section]?.name || '', name: other.name, options: [priceText(other)], descr: other.descr || '' });
   });
-  return { text: [...lines, ...doubts].join('\n'), agreed, doubts: doubts.length, byThird, sections: [...bySection.values()], checks };
+  // Dubbi marcati = si chiede una foto migliore (gate caso 15): nessun prezzo indovinato.
+  const richiestaFoto = doubts.length
+    ? `Chiedi al locale una foto più nitida (o rimanda la foto) per ${doubts.length === 1 ? 'la riga' : `le ${doubts.length} righe`} da verificare: i prezzi in dubbio non sono stati indovinati.`
+    : null;
+  return { text: [...lines, ...doubts].join('\n'), agreed, doubts: doubts.length, byThird, sections: [...bySection.values()], checks, richiestaFoto };
 }
 
 /** Foto di un menu → testo fonte con le sole voci concordi tra due modelli. Non lancia mai. */
@@ -601,7 +605,8 @@ export async function readMenuPhoto(ai, bytes, mime, { timeoutMs = 110_000, gemi
   if (baseCut) warnings.unshift('Lettura interrotta: il menu in questa foto è molto lungo e la trascrizione si è fermata prima della fine. Potrebbero mancare le ultime voci: controlla la foto o mandala in due metà.');
   else if (lopsided) warnings.push(`Lettura forse incompleta: una lettura ha trovato ${many} voci, l’altra solo ${few}. Controlla sulla foto che non manchi nessun piatto.`);
   if (small) warnings.push(`Foto piccola (${size.width}×${size.height}): i prezzi in dubbio sono segnalati, ma conviene chiedere al locale una foto più grande o il PDF.`);
-  return { ok: true, geminiStats, partial: baseCut, text: combined.text, agreed: combined.agreed, doubts: combined.doubts, checks: combined.checks || [], models: used,
+  if (combined.richiestaFoto) warnings.push(combined.richiestaFoto);
+  return { ok: true, geminiStats, partial: baseCut, text: combined.text, agreed: combined.agreed, doubts: combined.doubts, checks: combined.checks || [], richiestaFoto: combined.richiestaFoto || null, models: used,
     method: good.length === 2 ? (thirdText ? 'jarvis_foto_tripla_lettura' : 'jarvis_foto_doppia_lettura') : 'jarvis_foto_lettura_singola', warnings,
     raw: [...(thirdText ? [...texts, thirdText] : texts), ...notes.map((n) => `[nota] ${n}`)] };
 }
