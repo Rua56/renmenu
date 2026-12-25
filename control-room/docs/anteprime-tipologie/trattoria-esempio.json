@@ -1,0 +1,153 @@
+{
+ "avviso": {
+  "it": "Oggi: piatto del giorno di esempio, chiedi in sala."
+ },
+ "id": "trattoria-esempio",
+ "lingue": [
+  "it"
+ ],
+ "nome": "Trattoria Esempio (locale finto)",
+ "note": {
+  "it": "Fixture finta: le foto sono segnaposto presi da menus/media/ già presenti nel repo, non raffigurano questi piatti."
+ },
+ "orari": {
+  "it": "Mar–Dom 12–14:30 e 19–22 (esempio)"
+ },
+ "sezioni": [
+  {
+   "descrizione": {
+    "it": "Per iniziare, come una volta (testo di esempio)."
+   },
+   "nome": {
+    "it": "Antipasti"
+   },
+   "voci": [
+    {
+     "descrizione": {
+      "it": "Lo portiamo in mezzo alla tavola, come si faceva la domenica: salumi e formaggi di esempio, da dividere senza fretta."
+     },
+     "foto": "../menus/media/713102be7df627bfbb0837b53f72eea633cd3efc6d375273b3d4d0d89277f81e.webp",
+     "nome": {
+      "it": "Tagliere della casa (esempio)"
+     },
+     "prezzo": "14,00",
+     "tag": [
+      "top"
+     ]
+    },
+    {
+     "allergeni": [
+      "7"
+     ],
+     "descrizione": {
+      "it": "Voce senza foto: deve restare esattamente come nello Standard attuale."
+     },
+     "nome": {
+      "it": "Frico con polenta (esempio)"
+     },
+     "prezzo": "11,00"
+    }
+   ]
+  },
+  {
+   "nome": {
+    "it": "Primi"
+   },
+   "voci": [
+    {
+     "allergeni": [
+      "1",
+      "3"
+     ],
+     "descrizione": {
+      "it": "La pasta la tiriamo al mattino (esempio di racconto): ragù lento, quello che profuma tutta la sala."
+     },
+     "foto": "../menus/media/591d46fb2fa997f2dcb7868cbce7f8561bf02a4f09f140420fe5c09efbfb858e.webp",
+     "nome": {
+      "it": "Tagliatelle al ragù (esempio)"
+     },
+     "prezzo": "13,00"
+    },
+    {
+     "descrizione": {
+      "it": "Senza foto e senza tag."
+     },
+     "nome": {
+      "it": "Zuppa del giorno (esempio)"
+     },
+     "prezzo": "9,00"
+    }
+   ]
+  },
+  {
+   "nome": {
+    "it": "Vini della casa"
+   },
+   "descrizione": {
+    "it": "Vini della zona scelti da noi (esempio): l'abbinamento lo dichiara il locale, voce per voce."
+   },
+   "voci": [
+    {
+     "nome": {
+      "it": "Rosso della casa (esempio)"
+     },
+     "descrizione": {
+      "it": "Da abbinare alle tagliatelle al ragù di questo menù di esempio."
+     },
+     "prezzi": [
+      {
+       "etichetta": {
+        "it": "Calice"
+       },
+       "prezzo": "4,00"
+      },
+      {
+       "etichetta": {
+        "it": "Bottiglia"
+       },
+       "prezzo": "18,00"
+      }
+     ],
+     "allergeni": [
+      "12"
+     ]
+    },
+    {
+     "nome": {
+      "it": "Bianco della casa (esempio)"
+     },
+     "descrizione": {
+      "it": "Da abbinare al tagliere di questo menù di esempio."
+     },
+     "prezzo": "16,00",
+     "allergeni": [
+      "12"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": {
+    "it": "Dolci"
+   },
+   "voci": [
+    {
+     "allergeni": [
+      "1",
+      "3",
+      "7"
+     ],
+     "nome": {
+      "it": "Tiramisù (esempio)"
+     },
+     "prezzo": "6,00"
+    }
+   ]
+  }
+ ],
+ "sottotitolo": {
+  "it": "Cucina di casa, ricette di famiglia (testo di esempio: nel locale vero lo scrive il titolare)."
+ },
+ "tema": "trattoria",
+ "tipologia": "trattoria"
+}

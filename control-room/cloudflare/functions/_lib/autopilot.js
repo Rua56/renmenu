@@ -10,6 +10,7 @@ import { proposeSourceExtras } from './extras.js';
 import { prepareEmailSource } from './email-text.js';
 import { categoryByCode } from './service-rules.js';
 import { briefLines, creativeBrief } from './premium.js';
+import { detectTipologia, tipologiaNote } from './tipologia.js';
 
 const plain = (value) => String(value || '').toLocaleLowerCase('it-IT').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const RECEIVED_SUBJECT = /^Oggetto ricevuto:\s*/i;
@@ -93,13 +94,18 @@ export function autopilotPreview(request, understood = null) {
   const text = prepareEmailSource(request.source_text ?? request.sourceText ?? '');
   const extraction = extractMenuFromText(plan.proposal.venue || 'Locale', text, plan.proposal.venue || 'locale');
   const extras = proposeSourceExtras(text, extraction.menu);
+  // Tipologia di locale (25 dicembre 2026): proposta con provenienza e confidenza;
+  // indecisione o segnali in conflitto = nota per Riccardo, mai indovinata in silenzio.
+  const tipologia = detectTipologia({ venue: plan.proposal.venue || '', sourceText: text, menu: extraction.menu });
+  const notaTipologia = tipologiaNote(tipologia);
   return {
     action: plan.action, why: plan.why, menuId: plan.menuId || null,
     category: plan.proposal.category, kind: plan.proposal.kind,
     categoryLabel: plan.proposal.category ? categoryByCode(plan.proposal.category).label : plan.proposal.kind === 'nuovo' ? 'Nuovo menu (piano da scegliere)' : null,
     plan: plan.proposal.plan, venue: plan.proposal.venue, reasons: reasonText(plan.proposal),
     items: extraction.extracted.length, uncertain: extraction.uncertain.length,
-    notes: [...reviewNotes({ sourceText: text, uncertain: extraction.uncertain, extracted: extraction.extracted, info: applyVenueInfo(extraction.menu, extractVenueInfo(text)) }), ...structureNotes(extraction)],
+    notes: [...reviewNotes({ sourceText: text, uncertain: extraction.uncertain, extracted: extraction.extracted, info: applyVenueInfo(extraction.menu, extractVenueInfo(text)) }), ...structureNotes(extraction), ...(notaTipologia ? [notaTipologia] : [])],
+    tipologia,
     brief: plan.proposal.plan === 'premium' ? briefLines(creativeBrief(text, { attachments: Number(request.attachments || 0) })) : [],
     extras: extras.filter((entry) => entry.type !== 'manuale').map((entry) => (entry.type === 'coperto' ? `coperto ${entry.value}` : `allergeni ${entry.name}`)),
     ai: plan.proposal.ai || null

@@ -249,7 +249,7 @@ export function undecidedPrice(row) {
 }
 
 /** «Branzino…: prezzo al mercato, cambia ogni giorno»: prezzo variabile, scritto dal cliente. */
-const MARKET = /^(.{2,150}?)\s*[—–\-:,]\s*\(?\s*(?:il\s+)?(?:prezzo\s+)?(?:al\s+mercato|di\s+mercato|secondo\s+(?:il\s+)?mercato|variabile|stagionale|a\s+seconda\s+(?:del\s+)?(?:mercato|pescato)|secondo\s+(?:il\s+)?pescato|secondo\s+disponibilit[àa]|chiedere\s+(?:al\s+)?(?:cameriere|personale|staff|banco)|chiedi\s+(?:al\s+)?(?:cameriere|personale)|su\s+richiesta)(?:\s*[,;]\s*(?:cambia|varia|dipende|che\s+cambia)[^()]{0,60})?\s*\)?\.?$/i;
+const MARKET = /^(.{2,150}?)\s*[—–\-:,]\s*\(?\s*(?:il\s+)?(?:prezzo\s+)?(?:al\s+mercato|di\s+mercato|secondo\s+(?:il\s+)?mercato|variabile|stagionale|a\s+seconda\s+(?:del\s+)?(?:mercato|pescato)|secondo\s+(?:il\s+)?pescato|secondo\s+disponibilit[àa]|chiedere\s+(?:al\s+)?(?:cameriere|personale|staff|banco)|chiedi\s+(?:al\s+)?(?:cameriere|personale)|su\s+richiesta)(?:\s*[,;]\s*(?:cambia|varia|dipende|che\s+cambia|circa|intorno\s+a|indicativamente)[^()]{0,60})?\s*\)?\.?$/i;
 export function marketPrice(row) {
   const m = String(row || '').match(MARKET);
   if (!m || !/[A-Za-zÀ-ÿ]{3}/.test(m[1]) || /\d/.test(m[1].replace(/\b(?:19|20)\d{2}\b/g, ''))) return null;

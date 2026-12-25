@@ -1,11 +1,12 @@
 import { premiumErrors } from './premium.js';
+import { validateTipologia } from './tipologia.js';
 import { PAGE_TITLE, WINE_SECTION, allergenNumbers, bilingualTitle, cleanMeta, degustazioneNote, namelessVariants, columnsHeader, degustazioneHeading, degustazionePrice, descriptionLike, englishGloss, withoutEnglishAside, fmt, freeVariants, labelOnlyRow, labelSuffix, labeledVariants, marketPrice, pairingRow, proseLike, splitAvailability, tastingTier, undecidedPrice, unlabeledVariants } from './menu-structure.js';
 // Independent server-side rules. scripts/validate-menus.py remains the publication authority.
 const PRICE = /^\d+(?:[,.]\d{1,2})?$/;
 const TAGS = new Set(['veg', 'vegan', 'spicy', 'gf', 'new', 'top', 'frozen']);
 const LEGACY = new Set(['hot', 'riserva']);
 const LANGS = new Set(['it', 'en', 'de', 'fr', 'es']);
-const PUBLIC_ROOT = new Set(['id', 'nome', 'sottotitolo', 'indirizzo', 'telefono', 'instagram', 'facebook', 'maps', 'orari', 'wifi', 'avviso', 'coperto', 'note', 'tema', 'premium', 'sezioni', 'lingue', 'url', 'sito', 'website']);
+const PUBLIC_ROOT = new Set(['id', 'nome', 'sottotitolo', 'indirizzo', 'telefono', 'instagram', 'facebook', 'maps', 'orari', 'wifi', 'avviso', 'coperto', 'note', 'tema', 'tipologia', 'premium', 'sezioni', 'lingue', 'url', 'sito', 'website']);
 const PUBLIC_SECTION = new Set(['nome', 'descrizione', 'voci', 'tipo', 'prezzo', 'unita']);
 const PUBLIC_ITEM = new Set(['nome', 'descrizione', 'prezzo', 'prezzi', 'allergeni', 'tag', 'foto', 'scheda']);
 // Foto e scheda (sommelier o piatto) dei menu su misura: stesse regole di scripts/validate-menus.py.
@@ -49,6 +50,7 @@ export function validateMenu(menu) {
   allowed(menu, PUBLIC_ROOT, 'menu');
   for (const key of ['nome', 'sottotitolo', 'orari', 'avviso', 'note']) if (key in menu) publicText(menu[key], `menu.${key}`);
   if ('premium' in menu) errors.push(...premiumErrors(menu.premium));
+  if ('tipologia' in menu) errors.push(...validateTipologia(menu.tipologia));
   if ('tema' in menu && !['bordeaux', 'trattoria', 'mare', 'terracotta', 'notte', 'sole'].includes(menu.tema)) errors.push('menu.tema: usa bordeaux, trattoria, mare, terracotta, notte o sole.');
   for (const key of ['indirizzo', 'telefono', 'instagram', 'facebook', 'maps', 'wifi', 'coperto', 'url', 'sito', 'website'])
     if (key in menu && typeof menu[key] !== 'string') errors.push(`menu.${key}: serve testo pubblico, non un oggetto tecnico.`);

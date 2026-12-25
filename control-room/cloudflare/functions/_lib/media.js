@@ -186,6 +186,15 @@ export function proposeTargets(menu, mediaRows) {
   const candidates = [], doubtful = [];
   for (const media of mediaRows) {
     if (media.status !== 'proposta') continue;
+    // Doppia lettura foto (25 dicembre 2026): se le letture non concordano (sure:false da
+    // foto-doppia-lettura.js) o la foto è multipla, nessuna scelta in silenzio: proposta
+    // incerta senza posto, decide Riccardo. Gate comprensione caso 18.
+    const multipla = media.multiple === true || Number(media.count) > 1
+      || /\b(?:due|tre|quattro|cinque|pi[uù]|varie|multiple?)\s+(?:bottiglie|piatti|cicchetti|bicchieri)\b/i.test(`${media.description || ''} ${media.filename || ''}`);
+    if ((media.kind === 'bottiglia' || media.kind === 'piatto') && (multipla || media.sure === false)) {
+      out.set(media.id, { target: null, score: 0, sure: false, why: multipla ? 'foto multipla (più bottiglie/piatti nella stessa foto): non ne scelgo una, dimmi tu quale voce' : `letture foto non concordi${media.motivo ? `: ${media.motivo}` : ''}: controlla tu` });
+      continue;
+    }
     // Foto cercata da Jarvis per un vino preciso (sito della cantina): va su quel vino, non su un omonimo.
     if (media.kind === 'bottiglia' && media.forWine) {
       const slot = slots.find((s) => s.wine && norm(s.key) === norm(media.forWine) && !taken.has(s.target));
