@@ -51,6 +51,7 @@ async function draftNotes(db, requestId) {
 }
 import { getMe, randomToken, sameSecret, sendDocument, sendPhoto, sendTelegram, sendVoice, setWebhook, telegramReady } from '../../_lib/telegram.js';
 import { ACTIVATIONS, approvalEvidence, approvalState, assessReply, previewEmail, previewUrl, proposeReplyChanges, referenceCode, sha256Hex } from '../../_lib/approvals.js';
+import { deployInfo } from '../../_lib/deploy-info.js';
 
 // Nome pubblico del bot (serve solo a «Apri Telegram» nella Control Room): letto una volta e ricordato.
 async function botUsername(db, env) {
@@ -694,7 +695,7 @@ export async function state(db, env = {}) {
     proposals: proposals.map(({ diffJson, ...p }) => ({ ...p, diff: JSON.parse(diffJson) })),
     analyses: rawAnalyses.map(({ provenanceJson, warningsJson, ...entry }) => ({ ...entry,
       provenance: JSON.parse(provenanceJson), warnings: JSON.parse(warningsJson) })),
-    livePrs, ownerDeliveries, media,
+    livePrs, ownerDeliveries, media, deploy: deployInfo(env),
     approvals: await Promise.all(rawApprovals.map(async (approval) => {
       const draft = rawDrafts.find((entry) => entry.id === approval.draft_id);
       const request = requests.find((entry) => entry.id === approval.request_id);
@@ -969,7 +970,7 @@ export async function jarvisLive(env, { fetchImpl = (...args) => globalThis.fetc
     url = await liveSignedUrl(fetchImpl, apiKey, agentId);
   }
   await missions.putSetting(db, 'cr_live_agent_id', agentId);
-  const situation = await missions.statusText(db).catch(() => '');
+  const situation = await missions.statusText(db, env).catch(() => '');
   return { url, situation: String(situation || 'Nessuna novità.').slice(0, 3000) };
 }
 async function missionRows(db) {

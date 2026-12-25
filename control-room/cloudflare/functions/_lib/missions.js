@@ -40,6 +40,7 @@ import { approveSender, blockSender, contactVerdict, heldSenders, pickHeld, says
 import { lastReadingTest, startReadingTest } from './reading-test.js';
 import { LATER_MS, MUTE_MS, REPEAT_MS, activeInitiatives, loadInitiatives } from './initiative.js';
 import { draftClientReply, lastMessage, originalSubject, sendWhatsAppReply } from './client-reply.js';
+import { deployLine, practiceLabel } from './deploy-info.js';
 
 
 export const PARTIAL_MARK = '[Testo parziale: leggi l’email completa in Gmail prima di decidere]';
@@ -161,7 +162,7 @@ export function createMissions(deps) {
     return { text: 'Segnato.', silent: true };
   }
   // Punto della situazione con dati certi dal database (scritto o a voce: «Jarvis, stato»).
-  async function statusText(db) {
+  async function statusText(db, env = {}) {
     const list = await rows(db, "SELECT m.status,m.note,d.menu_json FROM jarvis_missions m JOIN drafts d ON d.id=m.draft_id WHERE m.status NOT IN ('completata','annullata') ORDER BY m.updated_at DESC LIMIT 10");
     const pending = (await getOne(db, "SELECT COUNT(*) AS n FROM requests WHERE status NOT IN ('completata','archiviata','chiusa')"))?.n || 0;
     const lines = list.map((row) => { let name = 'pratica'; try { name = JSON.parse(row.menu_json).nome; } catch {} return `- ${name}: ${row.status.replace('_', ' ')}${row.note ? ` (${row.note})` : ''}`; });
@@ -181,6 +182,15 @@ export function createMissions(deps) {
       queued ? `File in attesa di lettura: ${queued}${retrying ? `, di cui ${retrying} rimandati perché Google era lento` : ''}.` : 'Nessun file in attesa di lettura.',
       lastMail ? `Ultimo allegato arrivato da Gmail: ${when(lastMail)}.` : 'Da Gmail non è ancora arrivato nessun allegato.'
     ];
+    const byStatus = await safe("SELECT status,COUNT(*) AS n FROM requests WHERE status NOT IN ('completata','archiviata','chiusa') GROUP BY status ORDER BY n DESC");
+    const outbox = await safe("SELECT SUM(status='in_coda') AS queued,SUM(status='errore') AS errors,MAX(updated_at) AS at FROM jarvis_outbox");
+    let backup = null; try { backup = JSON.parse(await setting(db, 'last_backup') || 'null'); } catch {}
+    const lastTick = await setting(db, 'last_tick_at').catch(() => null);
+    health.push(deployLine(env));
+    health.push(byStatus?.length ? `Pratiche aperte per stato: ${byStatus.map((r) => `${String(r.status).replace(/_/g, ' ')} ${r.n}`).join(', ')}.` : 'Pratiche aperte per stato: nessuna.');
+    health.push(outbox ? `Outbox email: ${outbox.queued || 0} in coda, ${outbox.errors || 0} in errore${outbox.at ? `, ultimo aggiornamento ${when(outbox.at)}` : ''}.` : 'Outbox email: dato non disponibile.');
+    health.push(backup?.at || backup?.created_at ? `Ultimo backup: ${when(backup.at || backup.created_at)}.` : 'Ultimo backup: non registrato.');
+    health.push(lastTick ? `Ultimo giro orologio: ${when(lastTick)}.` : 'Ultimo giro orologio: non tracciato.');
     const ideas = (await initiatives(db).catch(() => [])).slice(0, 3);
     return `${lines.length ? `Pratiche affidate a me:\n${lines.join('\n')}` : 'Nessuna pratica affidata in corso.'}\nRichieste aperte nella Control Room: ${pending}.${ideas.length ? `\n\nCosa ti propongo:\n${ideas.map((i) => `- ${i.text}`).join('\n')}` : ''}\n\n${health.join('\n')}`;
   }
@@ -418,6 +428,22 @@ export function createMissions(deps) {
     }
     return mission;
   }
+  function approvalButtons(approval) {
+    return [['È approvazione', `crd:${approval.id}:approva`], ['Chiede modifiche', `crd:${approval.id}:modifiche`]];
+  }
+  async function decideReplyFromTelegram(db, env, approvalId, decision) {
+    const approval = await getOne(db, 'SELECT * FROM publication_approvals WHERE id=?', approvalId);
+    if (!approval || approval.status !== 'risposta_ricevuta') return { text: 'Questa risposta non è più da decidere.' };
+    try {
+      await action(jarvisDb(db), 'decideClientReply', { id: approval.id, revision: approval.revision, decision, ...(decision === 'approva' ? { confirmation: 'APPROVAZIONE CHIARA VERIFICATA' } : {}) }, env);
+    } catch (error) { return { text: `Non riesco a registrarla: ${String(error?.message || 'errore').slice(0, 220)}` }; }
+    const mission = await getOne(db, 'SELECT * FROM jarvis_missions WHERE request_id=? ORDER BY updated_at DESC LIMIT 1', approval.request_id).catch(() => null);
+    if (decision === 'approva' && mission && ['ferma', 'attesa_cliente'].includes(mission.status)) {
+      const next = await move(db, mission, 'attesa_si', `Approvazione del locale registrata da Riccardo su Telegram (rif. ${approval.reference_code}); attendo il SÌ di pubblicazione.`);
+      return { text: `Approvazione registrata (rif. ${approval.reference_code}). Pubblico il menu? Al tuo SÌ apro la PR, pubblico e verifico online.`, buttons: [['SÌ, pubblica', `pub:${next.id}`], ['Non ancora', `no:${next.id}`]] };
+    }
+    return { text: decision === 'approva' ? `Approvazione registrata (rif. ${approval.reference_code}).` : `Segnata come richiesta di modifiche (rif. ${approval.reference_code}): bozza riaperta in revisione.` };
+  }
   async function stepWaitingClient(db, env, mission) {
     const { approval, menu, draft } = await load(db, mission);
     const venue = menu.nome || 'pratica';
@@ -466,7 +492,12 @@ export function createMissions(deps) {
     catch (error) { out = { applied: false, text: String(error?.message || 'errore') }; }
     const current = await getOne(db, 'SELECT * FROM jarvis_missions WHERE id=?', mission.id);
     // Nessuna modifica applicata: la risposta resta da decidere a Riccardo, come prima.
-    if (!out.applied) return ACTIVE.includes(current.status) ? stop(db, env, current, `${why}. Ho provato a leggerla io, senza riuscirci: ${String(out.text).slice(0, 200)}`) : current;
+    if (!out.applied) {
+      if (!ACTIVE.includes(current.status)) return current;
+      const stopped = await move(db, current, 'ferma', `${why}. Ho provato a leggerla io, senza riuscirci: ${String(out.text).slice(0, 200)}`);
+      await tell(db, env, stopped, 'serve una tua decisione', `Riccardo, mi sono fermato su «${venue}» (rif. ${approval.reference_code}): ${why}.\nRisposta del locale: «${stripQuoted(reply).replace(/\s+/g, ' ').slice(0, 300)}»\nDecidi qui: è approvazione o chiede modifiche?`, approvalButtons(approval), 'importante');
+      return stopped;
+    }
     // Le modifiche sono in bozza: la risposta del locale è gestita, la pratica si riaffida dopo la revisione.
     try { const fresh = await getOne(db, 'SELECT id,revision FROM publication_approvals WHERE id=?', approval.id); await action(jarvisDb(db), 'decideClientReply', { id: fresh.id, revision: fresh.revision, decision: 'modifiche' }, env); }
     catch { /* resta in Approvazioni: Riccardo la chiude lui */ }
@@ -670,6 +701,7 @@ export function createMissions(deps) {
   }
 
   async function tick(db, env) {
+    await putSetting(db, 'last_tick_at', now()).catch(() => null);
     let missions;
     // Una pubblicazione appena partita dal SÌ su Telegram la porta avanti quel passaggio: l'orologio
     // la riprende solo dopo un tentativo fallito o dopo 2 minuti (mai due aperture della stessa PR insieme).
@@ -841,6 +873,13 @@ export function createMissions(deps) {
       if (verb !== 'affq') await clear();
       const out = verb === 'affno' ? { text: 'Va bene, non affido niente: la pratica resta in Revisione.' }
         : verb === 'affq' ? await entrustBrief(db, env, missionId) : await runEntrust(db, env, missionId, Number(extra), String(arg4 || 'n'));
+      await sendTg(db, env, chat, out.text, out.buttons || null, deps.fetchImpl, { stacked: true });
+      return;
+    }
+    if (verb === 'crd') {
+      const out = await decideReplyFromTelegram(db, env, missionId, String(extra || ''));
+      await ack('Registrato');
+      await clear();
       await sendTg(db, env, chat, out.text, out.buttons || null, deps.fetchImpl, { stacked: true });
       return;
     }
@@ -1039,7 +1078,7 @@ export function createMissions(deps) {
       return;
     }
     if (/^\/stato\b/i.test(text) || STATUS_WORDS.test(text)) {
-      await sendTg(db, env, chat, await statusText(db), null, deps.fetchImpl);
+      await sendTg(db, env, chat, await statusText(db, env), null, deps.fetchImpl);
       return;
     }
     if (/^\/aiuto\b|^\/help\b/i.test(text) || text.startsWith('/')) {
@@ -1112,7 +1151,7 @@ export function createMissions(deps) {
       // Senza strumento l'agente resta della versione vecchia: alla prossima chiamata si riprova.
       await putSetting(db, 'phone_agent_v', toolError ? '1' : AGENT_VERSION);
       if (toolError) await auditedBatch(jarvisDb(db), [], 'jarvis.phone_tool', `Strumento per agire al telefono non accettato da ElevenLabs: ${String(toolError?.message || 'errore').slice(0, 200)}`, null).catch(() => null);
-      const situation = await statusText(db).catch(() => '');
+      const situation = await statusText(db, env).catch(() => '');
       // Chiave di questa telefonata: l'agente la manda a /jarvis-hook/telefono e vale solo per PHONE_KEY_MS.
       const callKey = `${uid()}${uid()}`.replace(/[^A-Za-z0-9]/g, '');
       await putSetting(db, 'phone_call_key', JSON.stringify({ key: callKey, at: now() }));
@@ -1226,7 +1265,7 @@ export function createMissions(deps) {
     if (phoned) { await reply(db, env, chat, `«${heard.text.trim()}»\n\n${phoned}`, true); return; }
     const printable = await printTurn(db, heard.text);
     if (printable) { await reply(db, env, chat, `«${heard.text.trim()}»\n\n${printable}`, true); return; }
-    if (STATUS_WORDS.test(heard.text.trim())) { await reply(db, env, chat, `«${heard.text.trim()}»\n\n${await statusText(db)}`, false); return; }
+    if (STATUS_WORDS.test(heard.text.trim())) { await reply(db, env, chat, `«${heard.text.trim()}»\n\n${await statusText(db, env)}`, false); return; }
     await converse(db, env, chat, heard.text, true);
   }
   // Comprensione: locali (anche trascritti male) e piatti dei menu in memoria citati nel comando.
@@ -1404,7 +1443,7 @@ export function createMissions(deps) {
       return key && chain.length ? { key, models: live.length ? live : chain, fetchImpl: deps.fetchImpl } : null;
     } catch { return null; }
   }
-  const OPEN_DRAFTS = "SELECT d.id,d.request_id,d.slug,d.status,d.revision,d.updated_at,d.menu_json,d.provenance_json,r.subject,c.id AS client_id,c.name AS client_name FROM drafts d JOIN requests r ON r.id=d.request_id LEFT JOIN clients c ON c.id=r.client_id WHERE d.status IN ('bozza','revisione','pronta_pr') AND r.status NOT IN ('completata','archiviata','chiusa') ORDER BY d.updated_at DESC LIMIT 20";
+  const OPEN_DRAFTS = "SELECT d.id,d.request_id,d.slug,d.status,d.revision,d.updated_at,d.menu_json,d.provenance_json,r.subject,r.kind,r.status AS request_status,r.created_at,c.id AS client_id,c.name AS client_name FROM drafts d JOIN requests r ON r.id=d.request_id LEFT JOIN clients c ON c.id=r.client_id WHERE d.status IN ('bozza','revisione','pronta_pr') AND r.status NOT IN ('completata','archiviata','chiusa') ORDER BY d.updated_at DESC LIMIT 20";
   // Cliente arrivato via email senza nome («Nuovo contatto email»): per parlare della bozza vale il nome del locale scritto nel menu.
   const GENERIC_CLIENT = /^nuovo contatto email$/i;
   const withVenueName = (list) => list.map((d) => {
@@ -1426,7 +1465,7 @@ export function createMissions(deps) {
     const bySpoken = spokenVenue ? matchVenue(spokenVenue, named) : { client: null, candidates: [] };
     const byClue = [...new Set(clues.locales.map((c) => c.id))].map((id) => drafts.find((d) => d.client_id === id)).filter(Boolean);
     if (bySpoken.client) return { draft: drafts.find((d) => d.id === bySpoken.client.id) };
-    if (bySpoken.candidates.length > 1) return { ask: `Ci sono più bozze aperte che corrispondono: ${bySpoken.candidates.map((c) => `«${c.name}»`).join(', ')}. Di quale parliamo?` };
+    if (bySpoken.candidates.length > 1) return { ask: `Ci sono più bozze aperte che corrispondono:\n${bySpoken.candidates.map((c, i) => { const d = drafts.find((x) => x.id === c.id); return `${i + 1}. ${practiceLabel({ name: c.name, kind: d?.kind, status: d?.request_status || d?.status, createdAt: d?.created_at, version: d?.revision })}`; }).join('\n')}\nDi quale parliamo?` };
     if (byClue.length === 1) return { draft: byClue[0] };
     // Nessun locale nominato a voce: la pratica su cui Riccardo sta lavorando vince sui locali dedotti solo da parole comuni
     // («bevande», «caffè» compaiono in molti menu): così una frase senza nome non finisce su un altro locale.
@@ -1436,7 +1475,7 @@ export function createMissions(deps) {
     const mentioned = drafts.filter((d) => draftMentions(d, utterance));
     if (clues.dishes.length) return null; // il piatto è in un menu online
     if (mentioned.length === 1) return { draft: mentioned[0] };
-    if (mentioned.length > 1) return { ask: `Quel piatto compare in più bozze aperte: ${mentioned.map((d) => `«${d.client_name || d.subject}»`).join(', ')}. Di quale locale parliamo?` };
+    if (mentioned.length > 1) return { ask: `Quel piatto compare in più bozze aperte:\n${mentioned.map((d, i) => `${i + 1}. ${practiceLabel({ name: d.client_name || d.subject, kind: d.kind, status: d.request_status || d.status, createdAt: d.created_at, version: d.revision })}`).join('\n')}\nDi quale locale parliamo?` };
     return null;
   }
   /** Frasi che Jarvis non ha saputo applicare: restano nel registro, così si vedono i punti da migliorare. */
@@ -2050,13 +2089,13 @@ export function createMissions(deps) {
     let draft = target?.draft || null;
     if (!draft && !spokenVenue && !clues.locales.length) {
       if (drafts.length === 1) draft = drafts[0];
-      else return { text: drafts.length ? `Quale pratica affido? Ho queste bozze aperte: ${drafts.map((d) => `«${d.client_name || d.subject}»`).join(', ')}.` : 'Non ho bozze da affidare, Riccardo.' };
+      else return { text: drafts.length ? `Quale pratica affido? Ho queste bozze aperte:\n${drafts.map((d, i) => `${i + 1}. ${practiceLabel({ name: d.client_name || d.subject, kind: d.kind, status: d.request_status || d.status, createdAt: d.created_at, version: d.revision })}`).join('\n')}` : 'Non ho bozze da affidare, Riccardo.' };
     }
     if (!draft) return { text: `Non trovo una bozza aperta per «${spokenVenue || 'quel locale'}». Dimmi il nome esatto del locale.` };
     return entrustBrief(db, env, draft.id);
   }
   async function entrustBrief(db, env, draftId) {
-    const draft = await getOne(db, 'SELECT d.id,d.request_id,d.status,d.revision,d.menu_json,d.checks_json,d.provenance_json FROM drafts d WHERE d.id=?', draftId);
+    const draft = await getOne(db, 'SELECT d.id,d.request_id,d.status,d.revision,d.menu_json,d.checks_json,d.provenance_json,d.review_notes_json FROM drafts d WHERE d.id=?', draftId);
     if (!draft || !['bozza', 'revisione', 'pronta_pr'].includes(draft.status)) return { text: 'Quella bozza non è più aperta.' };
     const request = await getOne(db, 'SELECT r.id,r.plan,r.kind,r.subject,r.source_text,c.email AS client_email,c.name AS client_name FROM requests r JOIN clients c ON c.id=r.client_id WHERE r.id=?', draft.request_id);
     if (['completata', 'archiviata', 'chiusa'].includes(request?.status)) return { text: 'Questa pratica è chiusa: per modificare un menu online serve una pratica di aggiornamento.' };
@@ -2077,6 +2116,13 @@ export function createMissions(deps) {
     const items = (menu.sezioni || []).reduce((t, section) => t + (section.voci || []).length, 0);
     const link = await peekUrl(db, env, draft.id);
     if (blockers.length) return { text: `Non posso ancora affidare «${request.client_name}»: ${blockers.slice(0, 3).join(' ')}\n\nGuarda la bozza: ${link}`, buttons: [['Mostrami la bozza', `peek:${draft.id}`]] };
+    const manual = allExtras(request.source_text, menu).filter((entry) => entry.type === 'manuale');
+    let reviewNotes = []; try { reviewNotes = JSON.parse(draft.review_notes_json || '[]'); } catch {}
+    const manualNotes = (Array.isArray(reviewNotes) ? reviewNotes : []).filter((note) => ['manuale', 'da_verificare', 'dubbio'].includes(note?.kind));
+    if (manual.length || manualNotes.length) {
+      const rows = [...manual.map((entry) => entry.source), ...manualNotes.map((note) => note.text || note.source)].filter(Boolean).slice(0, 5);
+      return { text: `Non affido ancora «${request.client_name}»: ci sono righe non applicate o da decidere a mano, quindi la bozza non è pronta.\n- ${rows.join('\n- ')}\n\nSistemale in Revisione e riaffidamela. Guarda la bozza: ${link}`, buttons: [['Mostrami la bozza', `peek:${draft.id}`]] };
+    }
     const extras = allExtras(request.source_text, menu).filter((entry) => !entry.legend && entry.type !== 'manuale');
     let english = 0, others = ''; try { const prov = JSON.parse(draft.provenance_json || '[]'); english = prov.filter((entry) => String(entry.path).endsWith('.en')).length;
       others = Object.entries({ de: 'tedesco', sl: 'sloveno', fr: 'francese', es: 'spagnolo' }).filter(([code]) => (menu.lingue || []).includes(code)).map(([code, name]) => `${name} (${prov.filter((entry) => String(entry.path).endsWith(`.${code}`)).length} testi)`).join(', '); } catch {}
@@ -2231,7 +2277,7 @@ export function createMissions(deps) {
   async function statusReport(db, env, cut = 'breve') {
     const safe = async (fn, fallback) => { try { return await fn(); } catch { return fallback; } };
     const stamp = new Date(), day = stamp.toISOString().slice(0, 10), weekAgo = new Date(stamp.getTime() - 7 * 24 * 3600_000).toISOString();
-    const reqs = await safe(() => rows(db, "SELECT r.id,r.subject,r.status,r.plan,r.kind,c.name AS client FROM requests r LEFT JOIN clients c ON c.id=r.client_id WHERE r.status NOT IN ('completata','archiviata','chiusa') ORDER BY r.updated_at DESC LIMIT 12"), []);
+    const reqs = await safe(() => rows(db, "SELECT r.id,r.subject,r.status,r.plan,r.kind,r.created_at,r.updated_at,c.name AS client FROM requests r LEFT JOIN clients c ON c.id=r.client_id WHERE r.status NOT IN ('completata','archiviata','chiusa') ORDER BY r.updated_at DESC LIMIT 12"), []);
     const detail = [];
     // Poche interrogazioni raggruppate (il limite di richieste per messaggio è basso): missioni, bozze e file di tutte le pratiche aperte.
     const ids = new Set(reqs.map((r) => r.id));
@@ -2239,7 +2285,9 @@ export function createMissions(deps) {
     const missionOf = firstBy(await safe(() => rows(db, "SELECT id,request_id,status,note FROM jarvis_missions WHERE status NOT IN ('completata','annullata') ORDER BY updated_at DESC LIMIT 200"), []));
     const draftOf = firstBy(await safe(() => rows(db, 'SELECT id,request_id,status,revision FROM drafts ORDER BY created_at DESC LIMIT 300'), []));
     const fileRows = await safe(() => rows(db, 'SELECT request_id,processing_status AS st,COUNT(*) AS n FROM materials WHERE archived_at IS NULL GROUP BY request_id,processing_status'), []);
-    const approvalOf = new Map((await safe(() => rows(db, 'SELECT request_id,snapshot_sha FROM publication_approvals'), [])).map((a) => [a.request_id, a.snapshot_sha]));
+    const approvalRows = await safe(() => rows(db, 'SELECT request_id,snapshot_sha,reference_code FROM publication_approvals ORDER BY updated_at DESC'), []);
+    const approvalOf = new Map(approvalRows.map((a) => [a.request_id, a.snapshot_sha]));
+    const referenceOf = new Map(approvalRows.filter((a) => a.reference_code).map((a) => [a.request_id, a.reference_code]));
     for (const r of reqs) {
       const mission = missionOf.get(r.id) || null, draft = draftOf.get(r.id) || null;
       let stale = false;
@@ -2256,8 +2304,10 @@ export function createMissions(deps) {
       else if (toRead) phrase = `${toRead} file da leggere su ${nFiles}`;
       else if (nFiles) phrase = `${nFiles} file letti, bozza non ancora preparata`;
       else phrase = 'in attesa di foto o PDF del menu';
-      detail.push({ name: r.client || r.subject, missionId: mission?.id, missionStatus: mission?.status, draftId: draft?.id, draftStatus: draft?.status, stale, toRead, nFiles, phrase, waitsYou: stale || mission?.status === 'attesa_si' || mission?.status === 'ferma' || (!mission && draft && ['bozza', 'revisione', 'pronta_pr'].includes(draft.status)), stuck: mission?.status === 'ferma' });
+      detail.push({ name: r.client || r.subject, label: practiceLabel({ name: r.client || r.subject, kind: r.kind, status: mission?.status || r.status, createdAt: r.created_at, referenceCode: referenceOf.get(r.id), version: draft?.revision }), missionId: mission?.id, missionStatus: mission?.status, draftId: draft?.id, draftStatus: draft?.status, stale, toRead, nFiles, phrase, waitsYou: stale || mission?.status === 'attesa_si' || mission?.status === 'ferma' || (!mission && draft && ['bozza', 'revisione', 'pronta_pr'].includes(draft.status)), stuck: mission?.status === 'ferma' });
     }
+    const nameCounts = detail.reduce((map, d) => map.set(d.name, (map.get(d.name) || 0) + 1), new Map());
+    for (const d of detail) if (nameCounts.get(d.name) > 1) d.name = d.label;
     const quotaDay = day;
     let count = null; try { count = JSON.parse(await setting(db, 'reads_day') || 'null'); } catch {}
     let gem = null; try { const g = JSON.parse(await setting(db, 'gemini_day') || 'null'); if (g?.day === quotaDay) gem = g; } catch {}
@@ -2299,7 +2349,7 @@ export function createMissions(deps) {
     }
     if (cut === 'completo') {
       const lines = detail.map((d) => `- ${d.name}: ${d.phrase}`);
-      const base = await statusText(db).catch(() => '');
+      const base = await statusText(db, env).catch(() => '');
       const dates = await safe(() => rows(db, 'SELECT name,trial_ends_at,renewal_at FROM clients WHERE (trial_ends_at IS NOT NULL AND trial_ends_at>=?) OR (renewal_at IS NOT NULL AND renewal_at>=?) ORDER BY COALESCE(trial_ends_at,renewal_at) LIMIT 6', day, day), []);
       const when = (iso) => new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'long' }).format(new Date(iso));
       const brief = dates.length ? `Prossime scadenze: ${dates.map((c) => `${c.name} (${c.trial_ends_at && c.trial_ends_at >= day ? `fine prova ${when(c.trial_ends_at)}` : `rinnovo ${when(c.renewal_at)}`})`).join('; ')}.` : 'Nessuna scadenza di prova o rinnovo in vista.';
@@ -2886,11 +2936,19 @@ export function createMissions(deps) {
         await notify(db, env, event.request_id || null, `messaggio ${from}`, `Nuovo messaggio ${from} da ${event.name || 'un contatto'}${said ? `: «${said.slice(0, 300)}${said.length > 300 ? '…' : ''}»` : ''}. L'ho aggiunto alla pratica già aperta «${String(event.subject || 'senza titolo').slice(0, 80)}», non ne ho aperta una nuova.`, 'importante').catch(() => null);
         continue;
       }
+      if (String(event.reason || '').startsWith('reply_unlinked:')) {
+        const issue = String(event.reason).slice('reply_unlinked:'.length);
+        const why = issue === 'reply_sender_mismatch' ? 'il mittente non coincide col destinatario dell’anteprima'
+          : issue === 'reply_not_expected' ? 'l’anteprima non è più in attesa di risposta'
+          : 'il riferimento RM non corrisponde a nessuna anteprima';
+        await notify(db, env, event.request_id || null, 'risposta non collegata', `Risposta a un’anteprima non collegata: ${why}. Non ho creato una nuova pratica e non rispondo al locale: leggila nell’email originale e decidila tu.`, 'importante').catch(() => null);
+        continue;
+      }
       await notify(db, env, event.request_id || null, `messaggio ${from}`, `Nuovo messaggio ${from} da ${event.name || 'un contatto nuovo'}${said ? `: «${said.slice(0, 300)}${said.length > 300 ? '…' : ''}»` : ' (non è un testo: guardalo nella Control Room)'}. L'ho messo tra le pratiche da verificare.`, 'importante').catch(() => null);
     }
     if (fresh.length) await putSetting(db, 'external_seen_at', fresh.at(-1).received_at);
     // Risposta pronta: si prepara qualche minuto dopo l'ultimo messaggio, così una raffica (foto + testo) ne fa una sola.
-    const writers = [...new Set(fresh.map((e) => e.request_id).filter(Boolean))];
+    const writers = [...new Set(fresh.filter((e) => !String(e.reason || '').startsWith('reply_unlinked:') && e.reason !== 'client_reply').map((e) => e.request_id).filter(Boolean))];
     if (writers.length) await queueReplies(db, writers).catch(() => null);
     // Numeri WhatsApp sconosciuti (coesistenza col numero personale): Riccardo dice se è un locale.
     const held = await takeUnannouncedHeld(db).catch(() => []);
