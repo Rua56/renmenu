@@ -31,10 +31,11 @@ export function parseTickState(raw) {
 }
 
 // Ora di Roma (giorno settimana, ora, minuto) senza dipendere dal fuso del Worker.
+const ROME_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Rome', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+});
 function romeParts(nowMs) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Rome', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
-  }).formatToParts(new Date(nowMs));
+  const parts = ROME_FORMAT.formatToParts(new Date(nowMs));
   const get = (type) => parts.find((p) => p.type === type)?.value;
   return { weekday: get('weekday'), hour: Number(get('hour')) % 24, minute: Number(get('minute')) };
 }

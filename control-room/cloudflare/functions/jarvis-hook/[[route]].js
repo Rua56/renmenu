@@ -189,7 +189,7 @@ export async function onRequest(context) {
         await missions.phoneTick(env.DB, env).catch(() => null);
         // Prova di lettura (/prova lettura): una foto per giro, solo senza materiali veri in attesa.
         if (plan.state.readEmpty) {
-          const step = await readingTestStep(env.DB, env, { gemini: await geminiConfig(env.DB, env) }).catch(() => null);
+          const step = await readingTestStep(env.DB, env, { gemini: () => geminiConfig(env.DB, env) }).catch(() => null);
           if (step?.done) await missions.ping(env.DB, env, step.text).catch(() => null);
         }
       } else if (group === 'backup') {

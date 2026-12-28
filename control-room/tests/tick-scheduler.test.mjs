@@ -156,3 +156,15 @@ describe('hook tick con rotazione', () => {
     assert.equal(second.skipped, 'stesso-minuto');
   });
 });
+
+import { readingTestStep } from '../cloudflare/functions/_lib/reading-test.js';
+
+describe('prova di lettura senza sprechi', () => {
+  it('senza prova in corso non carica la configurazione Gemini (niente decifratura a vuoto)', async () => {
+    let loaded = 0;
+    const db = { prepare: () => ({ bind: () => ({ first: async () => null }) }) };
+    const step = await readingTestStep(db, {}, { gemini: async () => { loaded += 1; return null; } });
+    assert.equal(step, null);
+    assert.equal(loaded, 0);
+  });
+});
