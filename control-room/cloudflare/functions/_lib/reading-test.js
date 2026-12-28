@@ -197,7 +197,7 @@ export async function readingTestStep(db, env, { gemini = null, fetchImpl = glob
       try {
         const { bytes, mime } = await photoBytes(env, item.src, fetchImpl);
         if (!PHOTO_TYPES.has(mime)) throw new Error(`formato ${mime}`);
-        const read = await readMenuPhoto(env.AI, bytes, mime, { gemini });
+        const read = await readMenuPhoto(env.AI, bytes, mime, { gemini: typeof gemini === 'function' ? await gemini() : gemini });
         if (read.ok) text = read.text; else note = read.reason || 'non letta';
         if (read.models) note = `${note}${note ? ' · ' : ''}${read.models.join(', ')}`;
       } catch (error) { note = String(error?.message || 'errore').slice(0, 160); }

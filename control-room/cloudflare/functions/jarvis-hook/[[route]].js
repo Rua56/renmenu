@@ -15,6 +15,7 @@ import { dailyBackup } from '../_lib/backup.js';
 import { readingTestStep } from '../_lib/reading-test.js';
 import { MAX_RAW_BYTES, importIncomingMail } from '../_lib/mail-in.js';
 import { visitReadyText } from '../_lib/visit.js';
+import { TICK_STATE_KEY, parseTickState, planTick } from '../_lib/tick-scheduler.js';
 
 const reply = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra } });
 
@@ -125,56 +126,79 @@ export async function onRequest(context) {
     }
     if (path === '/jarvis-hook/tick') {
       if (!sameSecret(request.headers.get('X-Jarvis-Clock'), env.JARVIS_CLOCK_SECRET)) return reply({ ok: false }, 403);
-      await missions.announceExternal(env.DB, env).catch(() => 0);
-      const linked = await linkPendingMailFiles(env.DB, env).catch(() => []);
-      for (const notice of linked) await missions.notify(env.DB, env, notice.requestId, 'allegato', notice.text);
-      const read = await readPendingMaterials(env.DB, env).catch(() => []);
-      for (const { material, request, outcome } of read) {
-        if (outcome?.ok && outcome.waiting) continue; // altre foto in coda: un solo messaggio alla fine
-        if (outcome?.deferred) {
-          // Google lento: un solo avviso, al primo rinvio.
-          if (outcome.deferred.n === 1) await missions.notify(env.DB, env, material.request_id, 'foto in attesa', `Google è lento e non ha risposto alla lettura di «${material.filename}». Non ripiego su modelli più deboli: riprovo tra ${outcome.deferred.minutes} minuti (fino a ${outcome.deferred.of} tentativi) e ti scrivo appena ho il risultato.`);
-          continue;
+      // Piano gratuito Cloudflare: 10 ms CPU per invocazione. Tutti i sottosistemi a ogni
+      // minuto = 1.033 errori «Exceeded CPU» in 24 ore (28 dicembre 2026). Ora un gruppo
+      // per minuto a rotazione (vedi _lib/tick-scheduler.js): pratiche/foto ogni 2 minuti,
+      // bozze ogni 4, missioni e relazioni ogni 8; backup e briefing in esclusiva nelle
+      // loro finestre. Le code restano nel database: nessun lavoro si perde, arriva al
+      // turno del suo gruppo. Lo stato si persiste prima di eseguire (claim idempotente).
+      let tickState = parseTickState(null);
+      try { tickState = parseTickState(await missions.setting(env.DB, TICK_STATE_KEY)); } catch { /* stato illeggibile: rotazione da capo */ }
+      const plan = planTick(tickState, Date.now());
+      const group = plan.run[0] || null;
+      if (group) await missions.putSetting(env.DB, TICK_STATE_KEY, JSON.stringify(plan.state)).catch(() => null);
+      let drafted = [], briefed = null, backup = null, done = [];
+      if (group === 'pratiche') {
+        await missions.announceExternal(env.DB, env).catch(() => 0);
+        const linked = await linkPendingMailFiles(env.DB, env).catch(() => []);
+        for (const notice of linked) await missions.notify(env.DB, env, notice.requestId, 'allegato', notice.text);
+        const read = await readPendingMaterials(env.DB, env).catch(() => []);
+        for (const { material, request, outcome } of read) {
+          if (outcome?.ok && outcome.waiting) continue; // altre foto in coda: un solo messaggio alla fine
+          if (outcome?.deferred) {
+            // Google lento: un solo avviso, al primo rinvio.
+            if (outcome.deferred.n === 1) await missions.notify(env.DB, env, material.request_id, 'foto in attesa', `Google è lento e non ha risposto alla lettura di «${material.filename}». Non ripiego su modelli più deboli: riprovo tra ${outcome.deferred.minutes} minuti (fino a ${outcome.deferred.of} tentativi) e ti scrivo appena ho il risultato.`);
+            continue;
+          }
+          // Visita: un solo messaggio con il link da mostrare al titolare (niente avviso importante né telefonata).
+          if (outcome?.visit?.link) { await missions.notify(env.DB, env, material.request_id, 'anteprima per la visita', visitReadyText(outcome.visit.venue, outcome.visit.link, outcome.visit)); continue; }
+          const many = (outcome?.files || []).length > 1;
+          const head = many
+            ? `Ho letto ${outcome.files.length} file${request?.subject ? ` della pratica «${String(request.subject).slice(0, 60)}»` : ''}, uno alla volta:\n${outcome.files.map((f, i) => `${i + 1}. «${f.filename}»: ${String(f.note).slice(0, 160)}`).join('\n')}\n`
+            : `Ho letto «${material.filename}»${request?.subject ? ` (pratica «${String(request.subject).slice(0, 60)}»)` : ''}`;
+          const weak = outcome?.weak ? ` Però le due letture concordano solo su ${outcome.weak.sure} voci e ${outcome.weak.unsure} righe restano in dubbio: NON preparo la bozza, verrebbe un menu a metà.${outcome.weak.sections ? ` Le parti meno sicure: ${outcome.weak.sections}; rimandami soprattutto quelle, ritagliate e ingrandite.` : ''} Mandami il menu in 2-3 screenshot (una parte per foto, testo grande) oppure come File (graffetta → File); se vuoi procedere lo stesso, in Revisione tocca «Rifai la bozza».` : '';
+          const kept = outcome?.draftKept ? ' Attenzione: c’è già una bozza che hai modificato o affidato, quindi NON l’ho cambiata e questi file non sono dentro. Se vuoi includerli: Revisione → «Rifai la bozza con tutti i materiali».' : '';
+          const text = !outcome?.ok ? `Non sono riuscito a leggere «${material.filename}»: ${outcome?.reason || 'errore'}.`
+            : `${head}${many ? '' : `. ${outcome.warnings?.[0] || ''}`}${kept}${weak}${outcome.drafted ? ` Bozza pronta con tutti i file della pratica.${outcome.prep ? ' Ora preparo da solo il resto e poi ti chiedo solo se mandare l’anteprima al locale.' : ' Controllala in Revisione, confrontando i prezzi con le foto.'}${outcome.notesText ? `\n\n${outcome.notesText}` : ''}` : outcome.draftError ? ` Bozza non generata: ${outcome.draftError}` : ''}`;
+          const checks = outcome?.checks ? `\n\nVoci sicure: ${outcome.checks.sure}. Mi restano ${outcome.checks.count} dubbi sui prezzi: te li chiedo uno alla volta qui sotto, tu guarda il menu e tocca il prezzo giusto. Dopo l'ultimo preparo la bozza.` : '';
+          await missions.notify(env.DB, env, material.request_id, outcome?.ok ? 'foto letta' : 'foto non leggibile', `${text}${checks}`);
+          if (outcome?.checks) await missions.startChecks(env.DB, env, material.request_id).catch(() => 0);
         }
-        // Visita: un solo messaggio con il link da mostrare al titolare (niente avviso importante né telefonata).
-        if (outcome?.visit?.link) { await missions.notify(env.DB, env, material.request_id, 'anteprima per la visita', visitReadyText(outcome.visit.venue, outcome.visit.link, outcome.visit)); continue; }
-        const many = (outcome?.files || []).length > 1;
-        const head = many
-          ? `Ho letto ${outcome.files.length} file${request?.subject ? ` della pratica «${String(request.subject).slice(0, 60)}»` : ''}, uno alla volta:\n${outcome.files.map((f, i) => `${i + 1}. «${f.filename}»: ${String(f.note).slice(0, 160)}`).join('\n')}\n`
-          : `Ho letto «${material.filename}»${request?.subject ? ` (pratica «${String(request.subject).slice(0, 60)}»)` : ''}`;
-        const weak = outcome?.weak ? ` Però le due letture concordano solo su ${outcome.weak.sure} voci e ${outcome.weak.unsure} righe restano in dubbio: NON preparo la bozza, verrebbe un menu a metà.${outcome.weak.sections ? ` Le parti meno sicure: ${outcome.weak.sections}; rimandami soprattutto quelle, ritagliate e ingrandite.` : ''} Mandami il menu in 2-3 screenshot (una parte per foto, testo grande) oppure come File (graffetta → File); se vuoi procedere lo stesso, in Revisione tocca «Rifai la bozza».` : '';
-        const kept = outcome?.draftKept ? ' Attenzione: c’è già una bozza che hai modificato o affidato, quindi NON l’ho cambiata e questi file non sono dentro. Se vuoi includerli: Revisione → «Rifai la bozza con tutti i materiali».' : '';
-        const text = !outcome?.ok ? `Non sono riuscito a leggere «${material.filename}»: ${outcome?.reason || 'errore'}.`
-          : `${head}${many ? '' : `. ${outcome.warnings?.[0] || ''}`}${kept}${weak}${outcome.drafted ? ` Bozza pronta con tutti i file della pratica.${outcome.prep ? ' Ora preparo da solo il resto e poi ti chiedo solo se mandare l’anteprima al locale.' : ' Controllala in Revisione, confrontando i prezzi con le foto.'}${outcome.notesText ? `\n\n${outcome.notesText}` : ''}` : outcome.draftError ? ` Bozza non generata: ${outcome.draftError}` : ''}`;
-        const checks = outcome?.checks ? `\n\nVoci sicure: ${outcome.checks.sure}. Mi restano ${outcome.checks.count} dubbi sui prezzi: te li chiedo uno alla volta qui sotto, tu guarda il menu e tocca il prezzo giusto. Dopo l'ultimo preparo la bozza.` : '';
-        await missions.notify(env.DB, env, material.request_id, outcome?.ok ? 'foto letta' : 'foto non leggibile', `${text}${checks}`);
-        if (outcome?.checks) await missions.startChecks(env.DB, env, material.request_id).catch(() => 0);
+        await missions.draftAfterChecks(env.DB, env).catch(() => null);
+        await missions.translateAfterEdit(env.DB, env).catch(() => null);
+        // La prova di lettura gira solo se non ci sono foto vere in attesa.
+        if (plan.state.readEmpty !== !read.length) {
+          await missions.putSetting(env.DB, TICK_STATE_KEY, JSON.stringify({ ...plan.state, readEmpty: !read.length })).catch(() => null);
+        }
+      } else if (group === 'bozze') {
+        drafted = await runAutopilot(env.DB, env);
+        for (const entry of drafted) await missions.ping(env.DB, env, entry.message, entry.buttons || null, entry.outcome === 'bozza' && !entry.prep ? 'importante' : 'normale').catch(() => null);
+        // Bozze fatte da Jarvis: lingue, schede e foto, poi una sola domanda a Riccardo («la mando al locale?»).
+        await enrollIdleDrafts(env.DB).catch(() => null);
+        await autoPrepareTick(env.DB, env).catch(() => null);
+      } else if (group === 'missioni') {
+        done = await missions.tick(env.DB, env);
+        await missions.watchTick(env.DB, env).catch(() => null);
+        await missions.guardTick(env.DB, env).catch(() => null);
+      } else if (group === 'briefing') {
+        briefed = await missions.briefing(env.DB, env).catch(() => null);
+      } else if (group === 'relazioni') {
+        await missions.initiativeTick(env.DB, env).catch(() => null);
+        await missions.agendaTick(env.DB, env).catch(() => null);
+        await missions.replyTick(env.DB, env).catch(() => null);
+        await missions.phoneTick(env.DB, env).catch(() => null);
+        // Prova di lettura (/prova lettura): una foto per giro, solo senza materiali veri in attesa.
+        if (plan.state.readEmpty) {
+          const step = await readingTestStep(env.DB, env, { gemini: () => geminiConfig(env.DB, env) }).catch(() => null);
+          if (step?.done) await missions.ping(env.DB, env, step.text).catch(() => null);
+        }
+      } else if (group === 'backup') {
+        backup = await dailyBackup(env.DB, env.BUCKET).catch(() => null);
+        if (backup && !backup.ok && backup.attempts >= 3) {
+          await missions.alertOnce(env.DB, env, 'backup', 'copia di sicurezza', `Copia di sicurezza del database non riuscita oggi (${backup.error}). Ritento domattina alle 3: se si ripete, controlla il bucket R2 dello staging.`, { minutes: 20 * 60 }).catch(() => null);
+        }
       }
-      await missions.draftAfterChecks(env.DB, env).catch(() => null);
-      await missions.translateAfterEdit(env.DB, env).catch(() => null);
-      const drafted = await runAutopilot(env.DB, env);
-      for (const entry of drafted) await missions.ping(env.DB, env, entry.message, entry.buttons || null, entry.outcome === 'bozza' && !entry.prep ? 'importante' : 'normale').catch(() => null);
-      // Bozze fatte da Jarvis: lingue, schede e foto, poi una sola domanda a Riccardo («la mando al locale?»).
-      await enrollIdleDrafts(env.DB).catch(() => null);
-      await autoPrepareTick(env.DB, env).catch(() => null);
-      const done = await missions.tick(env.DB, env);
-      await missions.watchTick(env.DB, env).catch(() => null);
-      await missions.guardTick(env.DB, env).catch(() => null);
-      const briefed = await missions.briefing(env.DB, env).catch(() => null);
-      await missions.initiativeTick(env.DB, env).catch(() => null);
-      await missions.agendaTick(env.DB, env).catch(() => null);
-      await missions.replyTick(env.DB, env).catch(() => null);
-      await missions.phoneTick(env.DB, env).catch(() => null);
-      const backup = await dailyBackup(env.DB, env.BUCKET).catch(() => null);
-      if (backup && !backup.ok && backup.attempts >= 3) {
-        await missions.alertOnce(env.DB, env, 'backup', 'copia di sicurezza', `Copia di sicurezza del database non riuscita oggi (${backup.error}). Ritento domattina alle 3: se si ripete, controlla il bucket R2 dello staging.`, { minutes: 20 * 60 }).catch(() => null);
-      }
-      // Prova di lettura (/prova lettura): una foto per giro, a fine giro, solo quando non ci sono materiali veri da leggere.
-      if (!read.length) {
-        const step = await readingTestStep(env.DB, env, { gemini: await geminiConfig(env.DB, env) }).catch(() => null);
-        if (step?.done) await missions.ping(env.DB, env, step.text).catch(() => null);
-      }
-      return reply({ ok: true, autopilot: drafted.length, briefing: Boolean(briefed), backup: backup ? Boolean(backup.ok) : undefined, missions: done.map(({ from, to, error }) => ({ from, to, error: error ? 'errore' : undefined })) });
+      return reply({ ok: true, group, skipped: plan.skipped || undefined, autopilot: drafted.length, briefing: Boolean(briefed), backup: backup ? Boolean(backup.ok) : undefined, missions: done.map(({ from, to, error }) => ({ from, to, error: error ? 'errore' : undefined })) });
     }
     return reply({ ok: false }, 404);
   } catch (error) {
