@@ -60,7 +60,7 @@
       "3"
      ],
      "descrizione": {
-      "it": "La pasta la tiriamo al mattino (esempio di racconto): ragù lento, quello che profuma tutta la sala."
+      "it": "La pasta la tiriamo al mattino, come si faceva la domenica in famiglia: sfoglia sottile, ragù cotto piano per ore con carne macinata grossa, un po' di latte alla fine e parmigiano grattugiato al momento. È il piatto che profuma tutta la sala e che i clienti di esempio ordinano da sempre, anche d'estate, senza fretta e con il pane per fare la scarpetta. (Descrizione lunga di esempio.)"
      },
      "foto": "../menus/media/591d46fb2fa997f2dcb7868cbce7f8561bf02a4f09f140420fe5c09efbfb858e.webp",
      "nome": {
@@ -92,7 +92,7 @@
       "it": "Rosso della casa (esempio)"
      },
      "descrizione": {
-      "it": "Da abbinare alle tagliatelle al ragù di questo menù di esempio."
+      "it": "Rosso di esempio, morbido e da tavola: lo versiamo al calice per chi vuole un bicchiere solo e in bottiglia per la tavolata intera. Nel locale vero qui il titolare scrive cantina, annata e perché lo ha scelto per la sua cucina. (Descrizione lunga di esempio.)"
      },
      "prezzi": [
       {
@@ -110,7 +110,15 @@
      ],
      "allergeni": [
       "12"
-     ]
+     ],
+     "scheda": {
+      "territorio": {
+       "it": "Collio (esempio)"
+      },
+      "abbinamenti": {
+       "it": "Tagliatelle al ragù (esempio)"
+      }
+     }
     },
     {
      "nome": {

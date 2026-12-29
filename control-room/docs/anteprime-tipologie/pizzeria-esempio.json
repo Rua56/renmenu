@@ -65,7 +65,7 @@
       "7"
      ],
      "descrizione": {
-      "it": "Pomodoro · mozzarella · basilico · olio extravergine (ingredienti di esempio, al centro della voce)."
+      "it": "Pomodoro San Marzano · mozzarella fior di latte · basilico fresco · olio extravergine di oliva · origano · sale marino"
      },
      "foto": "../menus/media/6a19780cac2b0c72688b2ab0c655660da3cc6850677c53f8df86f2ca888419fa.jpg",
      "nome": {
@@ -95,7 +95,7 @@
       "7"
      ],
      "descrizione": {
-      "it": "Pomodoro · mozzarella · salame piccante · miele (ingredienti di esempio). Senza foto."
+      "it": "Pomodoro, mozzarella e salame piccante di esempio, con un filo di miele a crudo appena uscita dal forno per bilanciare il piccante. La facciamo anche senza miele, basta chiederlo in sala: nel locale vero qui stanno ingredienti veri, provenienza dichiarata e tutto quello che il cliente deve sapere prima di ordinare. (Descrizione lunga di esempio, senza foto.)"
      },
      "nome": {
       "it": "Diavola (esempio)"
@@ -155,7 +155,10 @@
      "tag": [
       "gf",
       "veg"
-     ]
+     ],
+     "descrizione": {
+      "it": "Zucchine grigliate · melanzane · peperoni arrostiti · cipolla rossa · mozzarella · basilico"
+     }
     }
    ]
   },

@@ -188,6 +188,7 @@
   [data-tipologia='pesce'] .sezione { --tint: color-mix(in oklab, #1d5a7a 10%, var(--color-bg)); }
   [data-tipologia='pesce'] .sezione[data-sez='mare'] { --tint: color-mix(in oklab, #1d5a7a 16%, var(--color-bg)); }
   [data-tipologia='pesce'] .avviso--forte { background: color-mix(in oklab, #1d5a7a 10%, var(--color-surface)); border-left-color: #1d5a7a; }
+  [data-tipologia='pesce'] .avviso--forte { flex-direction: column; gap: 4px; }
   [data-tipologia='pesce'] .avviso--forte b { color: #1d5a7a; }
   [data-theme='dark'][data-tipologia='pesce'] .avviso--forte b { color: var(--m-gold); }
   [data-tipologia='pesce'] .voce__prezzo small { font-weight: 700; opacity: 1; }
@@ -276,6 +277,57 @@
     [data-tipologia='pizzeria'] .voce--foto { grid-template-columns: 88px minmax(0, 1fr); }
     [data-tipologia='pizzeria'] .voce__foto { width: 88px; height: 88px; }
   }
+
+  /* ——— Feedback 2026-12-29: descrizioni compatte orizzontali, correzioni
+     pizzeria/cicchetteria delle anteprime v1, elemento firma per tipologia.
+     La descrizione va a piena larghezza sotto foto/nome/prezzo (mai nella
+     colonna stretta accanto alla foto): niente clamp, nessun testo perso.
+     Senza tipologia e senza foto/scheda nei dati, nessuna regola nuova
+     cambia il testo visibile dei menù esistenti. ——— */
+  .voce--foto { grid-template-areas: 'foto riga' 'desc desc' 'firma firma' 'meta meta'; row-gap: 2px; }
+  .voce__foto { grid-area: foto; }
+  .voce__corpo { grid-area: riga; min-width: 0; }
+  .voce__desc, .voce__ingredienti { grid-area: desc; }
+  .voce__firma { grid-area: firma; }
+  .voce__meta { grid-area: meta; }
+  [data-tipologia] .voce__desc { padding-right: 0; line-height: 1.45; }
+  [data-tipologia='pizzeria'] .sezione[data-sez='pizza'] .voce__desc { line-height: 1.45; }
+  /* Pizzeria (fix v1 nel codice vero): pastiglie formato su riga propria,
+     a capo dentro la scheda, mai espansione oltre lo schermo. */
+  [data-tipologia='pizzeria'] .voce__riga { flex-wrap: wrap; }
+  [data-tipologia='pizzeria'] .voce__prezzo--var { flex: 1 1 100%; justify-content: flex-end; margin-top: 6px; }
+  [data-tipologia='pizzeria'] .voce__var { padding: 2px 8px; font-size: .9em; white-space: nowrap; }
+  /* Cicchetteria (fix v1 nel codice vero): voce vino con foto, prezzo
+     Bottiglia allineato in scheda a 390px. */
+  @media (max-width: 420px) {
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto { grid-template-columns: 44px minmax(0, 1fr); }
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto .voce__foto { width: 44px; height: 44px; }
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto .voce__prezzo--colonne { gap: 10px; }
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto .voce__prezzo--colonne .voce__var { min-width: 58px; }
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto .voce__dots { min-width: 6px; }
+  }
+  /* Elemento firma per tipologia: solo dati veri presenti in scheda/
+     descrizione; senza dati non compare nulla (niente sezioni finte). */
+  .voce__firma { margin-top: 6px; font-size: var(--text-sm); line-height: 1.45; }
+  .voce__firma b { font-weight: 700; }
+  .firma--trattoria { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 6px 10px; border-left: 3px dashed #b9772f; background: color-mix(in oklab, #b9772f 8%, var(--color-surface)); border-radius: 0 8px 8px 0; color: #5a3d1e; }
+  [data-theme='dark'] .firma--trattoria { color: var(--color-text); }
+  .firma--trattoria b { color: #9a5a24; font-family: var(--font-display); font-style: italic; }
+  [data-theme='dark'] .firma--trattoria b { color: var(--m-gold); }
+  /* Pizzeria: ingredienti dichiarati con «·» in evidenza, orizzontali e
+     compatti a piena larghezza (niente pastiglie che allungano la scheda). */
+  .voce__ingredienti { margin-top: 4px; font-size: var(--text-base); line-height: 1.5; font-weight: 500; color: var(--color-text); }
+  .voce__ingredienti .ing-sep { color: #c73e1d; font-weight: 800; padding: 0 2px; }
+  /* Cicchetteria: abbinamento cicchetto-vino dai nomi veri in scheda. */
+  .firma--cicchetteria { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--color-text-muted); }
+  .firma__abbina { font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; padding: 3px 12px; border-radius: var(--radius-full); color: var(--m-accent); background: color-mix(in oklab, var(--m-gold) 16%, var(--color-surface)); border: 1px solid color-mix(in oklab, var(--m-gold) 55%, transparent); }
+  .voce--evidenzia { outline: 2px solid var(--m-gold); outline-offset: 2px; border-radius: var(--radius-md, 12px); }
+  /* Pesce: pescato in evidenza, prezzo variabile dichiarato nei dati,
+     ornamento a onda; nessun numero o data inventati. */
+  [data-tipologia='pesce'] .sezione[data-sez='mare'] .sezione__desc { text-align: left; font-style: normal; font-family: inherit; color: var(--color-text); background: var(--color-surface); border-left: 4px solid #1d5a7a; border-radius: var(--radius-md, 12px); padding: var(--space-3) var(--space-4); max-width: none; }
+  [data-tipologia='pesce'] .sezione__orn i { width: 26px; height: 7px; transform: none; background: none; border-top: 2px solid currentColor; border-radius: 50%; }
+  .firma--pesce { display: inline-flex; justify-self: start; align-items: center; gap: 6px; padding: 2px 12px; font-size: var(--text-xs); line-height: 1.35; border-radius: var(--radius-full); font-weight: 600; color: #1d5a7a; background: color-mix(in oklab, #1d5a7a 10%, var(--color-surface)); border: 1px solid color-mix(in oklab, #1d5a7a 35%, transparent); }
+  [data-theme='dark'] .firma--pesce { color: var(--m-gold); }
 </style>
 </head>
 <body>
@@ -454,6 +506,66 @@
     return `<div class="voci__colhead" aria-hidden="true"><span>${lab(/calice|glass/)}</span><span>${lab(/bottiglia|bottle/)}</span></div>`;
   };
 
+  // Elemento firma per tipologia (feedback 2026-12-29): solo dati veri già
+  // presenti (scheda.territorio/abbinamenti/nota, descrizione, etichette).
+  // Senza quei dati non compare nulla: niente sezioni vuote o inventate.
+  const schedaTesto = (v, k) => (v.scheda && typeof v.scheda === 'object' ? t(v.scheda[k]) : '');
+  const normNome = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  // Cicchetteria: indice nome voce -> id, per abbina cicchetto-vino in entrambe le direzioni.
+  const voceIdPerNome = new Map();
+  if (tipologia === 'cicchetteria-enoteca') menu.sezioni.forEach((s, i) => (s.voci || []).forEach((v, vi) => {
+    const n = normNome(t(v.nome));
+    if (n && !voceIdPerNome.has(n)) voceIdPerNome.set(n, `voce-${i}-${vi}`);
+  }));
+  const FIRMA = {
+    territorio: { it: 'Dal territorio', en: 'From the territory', de: 'Aus der Region', fr: 'Du terroir', es: 'Del territorio' },
+    abbinamento: { it: 'Abbinamento', en: 'Pairing', de: 'Passt zu', fr: 'Accord', es: 'Maridaje' },
+    abbina: { it: 'Abbina', en: 'Pair with', de: 'Passt zu', fr: 'Accorder', es: 'Maridar' }
+  };
+  const firmaLabel = (k) => FIRMA[k][lang] || FIRMA[k].it;
+  function firmaHtml(v) {
+    if (tipologia === 'trattoria') {
+      const territorio = schedaTesto(v, 'territorio'), abbinamento = schedaTesto(v, 'abbinamenti');
+      if (!territorio && !abbinamento) return '';
+      return `<p class="voce__firma firma--trattoria">${territorio ? `<span><b>${firmaLabel('territorio')}</b> ${esc(territorio)}</span>` : ''}${abbinamento ? `<span><b>${firmaLabel('abbinamento')}</b> ${esc(abbinamento)}</span>` : ''}</p>`;
+    }
+    if (tipologia === 'cicchetteria-enoteca') {
+      const abbinamento = schedaTesto(v, 'abbinamenti');
+      if (!abbinamento) return '';
+      const testo = normNome(abbinamento);
+      // Solo nomi veri di voci in carta: il più lungo contenuto nel testo dichiarato.
+      let target = null;
+      for (const [nome, id] of voceIdPerNome) if (nome !== normNome(t(v.nome)) && testo.includes(nome) && (!target || nome.length > target.nome.length)) target = { nome, id };
+      const nomeTarget = target ? menu.sezioni.flatMap((s) => s.voci || []).find((x) => normNome(t(x.nome)) === target.nome) : null;
+      const bottone = target && nomeTarget ? `<button type="button" class="firma__abbina" data-abbina="${target.id}">${firmaLabel('abbina')}: ${esc(t(nomeTarget.nome))}</button>` : '';
+      const extra = !target || testo !== target.nome ? `<span><b>${firmaLabel('abbinamento')}</b> ${esc(abbinamento)}</span>` : '';
+      return `<p class="voce__firma firma--cicchetteria">${extra}${bottone}</p>`;
+    }
+    if (tipologia === 'pesce') {
+      // Prezzo variabile solo se dichiarato nei dati: si mostra la frase
+      // scritta dal locale, nessun importo o data aggiunti.
+      const fonti = [v.unita || '', schedaTesto(v, 'nota'), t(v.descrizione), ...(v.prezzi || []).map((p) => t(p.etichetta))].join(' · ');
+      const m = fonti.match(/prezzo (?:variabile|al kg|al chilo|all'etto|a peso|al mercato)[^.,;·]*|prezzo secondo[^.,;·]*|secondo (?:il )?pescato[^.,;·]*|al kg|al chilo|all'etto|a peso/i);
+      if (!m) return '';
+      const frase = m[0].trim().replace(/^./, (c) => c.toUpperCase());
+      return `<p class="voce__firma firma--pesce">${esc(frase)}</p>`;
+    }
+    return '';
+  }
+  // Pizzeria: descrizione come elenco ingredienti separati da «·» (solo se
+  // è davvero un elenco breve); altrimenti descrizione normale a piena larghezza.
+  function descHtml(v) {
+    const desc = v.descrizione && t(v.descrizione) ? t(v.descrizione) : '';
+    if (!desc) return '';
+    if (tipologia === 'pizzeria') {
+      const parti = desc.split('·').map((x) => x.trim()).filter(Boolean);
+      if (parti.length >= 3 && parti.every((x) => x.length <= 42) && !/[.!?]/.test(desc)) {
+        return `<p class="voce__ingredienti">${parti.map((x) => esc(x)).join(' <span class="ing-sep" aria-hidden="true">·</span> ')}</p>`;
+      }
+    }
+    return `<p class="voce__desc">${esc(desc)}</p>`;
+  }
+
   document.querySelector('[data-powered]').textContent = S().powered + ' ';
 
   function render(query = '') {
@@ -484,7 +596,7 @@
       ${menu.orari && t(menu.orari) ? `<span class="hero__orari">${ICON_UI.clock}${esc(t(menu.orari))}</span>` : ''}
       ${actions ? `<div class="hero__actions">${actions}</div>` : ''}
     </section>
-    ${menu.avviso && t(menu.avviso) ? `<div class="avviso${avvisoForte() ? ' avviso--forte' : ''}"><b>${esc(avvisoLabel())}</b><span>${esc(t(menu.avviso)).replace(/^Oggi:\s*|^Today:\s*/i, '')}</span></div>` : ''}
+    ${menu.avviso && t(menu.avviso) ? `<div class="avviso${avvisoForte() ? ' avviso--forte' : ''}"><b>${esc(avvisoLabel())}</b><span>${esc(t(menu.avviso)).replace(/^Oggi:\s*|^Today:\s*/i, '').replace(/^Pescato del giorno\s*:\s*/i, '')}</span></div>` : ''}
       <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="${S().cerca}" value="${esc(query)}" autocomplete="off" aria-label="${S().cerca}"></div>`;
     // «Consigliati dalla casa»: le voci che il locale ha segnato come consigliate (tag «top»), in cima.
     const picks = q ? [] : menu.sezioni.flatMap((s, i) => (s.voci || []).filter(v => (v.tag || []).includes('top')).map(v => ({ v, i }))).slice(0, 8);
@@ -492,12 +604,12 @@
 
     let total = 0;
     menu.sezioni.forEach((s, i) => {
-      const voci = (s.voci || []).filter(v => !q || (t(v.nome) + ' ' + t(v.descrizione)).toLowerCase().includes(q));
+      const voci = (s.voci || []).map((v, vi) => ({ v, vi })).filter(({ v }) => !q || (t(v.nome) + ' ' + t(v.descrizione)).toLowerCase().includes(q));
       if (!voci.length) return;
       total += voci.length;
       const count = `${voci.length} ${voci.length === 1 ? S().piatto : S().piatti}`;
-      html += `<section class="sezione${revealed ? '' : ' reveal'}" id="${slug(s, i)}" data-tono="${i % 4}"${sezTipo(s) ? ` data-sez="${sezTipo(s)}"` : ''}><div class="sezione__head"><span class="sezione__icon">${iconFor(s)}</span><h2>${esc(t(s.nome))}</h2><span class="sezione__orn" aria-hidden="true"><i></i></span>${s.descrizione && t(s.descrizione) ? `<span class="sezione__desc">${esc(t(s.descrizione))}</span>` : s.tipo === 'degustazione' ? '' : `<span class="sezione__count">${count}</span>`}</div>${s.tipo === 'degustazione' && s.prezzo ? `<div class="degu__prezzo">€ ${esc(s.prezzo)} <small>${esc(t(s.unita) || S().persona)}</small></div>` : ''}<div class="voci${s.tipo === 'degustazione' ? ' voci--degu' : ''}">${colonneHeader(voci)}`;
-      html += voci.map(v => {
+      html += `<section class="sezione${revealed ? '' : ' reveal'}" id="${slug(s, i)}" data-tono="${i % 4}"${sezTipo(s) ? ` data-sez="${sezTipo(s)}"` : ''}><div class="sezione__head"><span class="sezione__icon">${iconFor(s)}</span><h2>${esc(t(s.nome))}</h2><span class="sezione__orn" aria-hidden="true"><i></i></span>${s.descrizione && t(s.descrizione) ? `<span class="sezione__desc">${esc(t(s.descrizione))}</span>` : s.tipo === 'degustazione' ? '' : `<span class="sezione__count">${count}</span>`}</div>${s.tipo === 'degustazione' && s.prezzo ? `<div class="degu__prezzo">€ ${esc(s.prezzo)} <small>${esc(t(s.unita) || S().persona)}</small></div>` : ''}<div class="voci${s.tipo === 'degustazione' ? ' voci--degu' : ''}">${colonneHeader(voci.map(({ v }) => v))}`;
+      html += voci.map(({ v, vi }) => {
         const tags = (v.tag || []).filter(k => k !== 'top').map(k => R.tags[k] ? `<span class="tag${tipologia === 'pizzeria' && k === 'gf' ? ' tag--gf' : ''}">${R.tags[k].icon} ${esc(R.tags[k][lang] || R.tags[k].it)}</span>` : '').join('');
         // Allergeni come numeretti accanto al nome (la legenda è in fondo, nelle informazioni).
         const all = '';
@@ -508,11 +620,15 @@
         const prezzo = varianti.length ? varianti.map(p => `<span class="voce__var"><small>${esc(t(p.etichetta))}</small> € ${esc(p.prezzo)}</span>`).join('') : v.prezzo ? `€ ${esc(v.prezzo)}` : '';
         // Calice/bottiglia in colonne allineate solo in cicchetteria-enoteca e solo con quelle etichette nei dati.
         const colonne = tipologia === 'cicchetteria-enoteca' && varianti.length > 1 && varianti.every(p => /calice|bottiglia|glass|bottle/i.test(t(p.etichetta)));
-        const corpo = `<div class="voce__riga"><div class="voce__nome">${star}${esc(t(v.nome))}${sup}</div><span class="voce__dots" aria-hidden="true"></span>${prezzo ? `<div class="voce__prezzo${varianti.length ? ' voce__prezzo--var' : ''}${colonne ? ' voce__prezzo--colonne' : ''}">${prezzo}${v.unita ? `<small>${esc(v.unita)}</small>` : ''}</div>` : ''}</div>${v.descrizione && t(v.descrizione) ? `<p class="voce__desc">${esc(t(v.descrizione))}</p>` : ''}${(tags || all) ? `<div class="voce__meta">${tags}${all}</div>` : ''}`;
+        const riga = `<div class="voce__riga"><div class="voce__nome">${star}${esc(t(v.nome))}${sup}</div><span class="voce__dots" aria-hidden="true"></span>${prezzo ? `<div class="voce__prezzo${varianti.length ? ' voce__prezzo--var' : ''}${colonne ? ' voce__prezzo--colonne' : ''}">${prezzo}${v.unita ? `<small>${esc(v.unita)}</small>` : ''}</div>` : ''}</div>`;
+        // Descrizione a piena larghezza sotto nome/prezzo (e sotto la foto):
+        // mai nella colonna stretta accanto alla miniatura.
+        const corpo = `${descHtml(v)}${firmaHtml(v)}${(tags || all) ? `<div class="voce__meta">${tags}${all}</div>` : ''}`;
+        const idVoce = tipologia === 'cicchetteria-enoteca' ? ` id="voce-${i}-${vi}"` : '';
         // Miniatura sobria se la foto c'e' ed e' valida; altrimenti la voce resta esattamente com'era.
         const foto = fotoSrc(v.foto);
-        if (!foto) return `<article class="voce${(v.tag || []).includes('top') ? ' voce--top' : ''}">${corpo}</article>`;
-        return `<article class="voce voce--foto${(v.tag || []).includes('top') ? ' voce--top' : ''}"><img class="voce__foto" src="${esc(foto)}" alt="${esc(t(v.nome))}" width="56" height="56" loading="lazy" decoding="async" fetchpriority="low"><div class="voce__corpo">${corpo}</div></article>`;
+        if (!foto) return `<article class="voce${(v.tag || []).includes('top') ? ' voce--top' : ''}"${idVoce}>${riga}${corpo}</article>`;
+        return `<article class="voce voce--foto${(v.tag || []).includes('top') ? ' voce--top' : ''}"${idVoce}><img class="voce__foto" src="${esc(foto)}" alt="${esc(t(v.nome))}" width="56" height="56" loading="lazy" decoding="async" fetchpriority="low"><div class="voce__corpo">${riga}</div>${corpo}</article>`;
       }).join('');
       html += `</div></section>`;
     });
@@ -535,6 +651,12 @@
 
     document.getElementById('app').innerHTML = html;
     document.querySelectorAll('.casa__card').forEach(c => c.addEventListener('click', e => { e.preventDefault(); const el = document.getElementById('sez-' + c.dataset.sez); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 128, behavior: 'smooth' }); }));
+    document.querySelectorAll('[data-abbina]').forEach(b => b.addEventListener('click', () => {
+      const vai = () => { const el = document.getElementById(b.dataset.abbina); if (!el) return false;
+        window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 140, behavior: 'smooth' });
+        el.classList.add('voce--evidenzia'); setTimeout(() => el.classList.remove('voce--evidenzia'), 1800); return true; };
+      if (!vai()) { render(''); requestAnimationFrame(vai); } // voce nascosta dalla ricerca: si mostra tutto e si va lì
+    }));
     const qEl = document.getElementById('q');
     qEl.addEventListener('input', () => { const pos = qEl.selectionStart; render(qEl.value); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); });
     observe();

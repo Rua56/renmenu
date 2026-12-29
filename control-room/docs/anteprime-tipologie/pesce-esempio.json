@@ -1,0 +1,145 @@
+{
+ "avviso": {
+  "it": "Pescato del giorno: branzino e orata di esempio, secondo disponibilità al banco. Nel locale vero l'avviso lo aggiorna il titolare con la data."
+ },
+ "id": "pesce-esempio",
+ "lingue": [
+  "it"
+ ],
+ "nome": "Ristorante di Pesce Esempio (locale finto)",
+ "note": {
+  "it": "Fixture finta: le foto sono segnaposto presi da menus/media/ già presenti nel repo, non raffigurano questi piatti."
+ },
+ "orari": {
+  "it": "Mar–Dom 12–14:30 e 19–22 (esempio)"
+ },
+ "sezioni": [
+  {
+   "nome": {
+    "it": "Pescato di oggi"
+   },
+   "descrizione": {
+    "it": "Quello che è arrivato stamattina al banco di esempio: nel locale vero questa sezione la aggiorna il titolare, con la data, e il prezzo variabile si dichiara senza inventare numeri."
+   },
+   "voci": [
+    {
+     "nome": {
+      "it": "Branzino intero (esempio)"
+     },
+     "descrizione": {
+      "it": "Cotto al forno con patate, olive e pomodorini, oppure alla griglia con olio e limone: lo pesiamo davanti a voi e lo serviamo sfilettato al tavolo. Prezzo al kg secondo il pescato del giorno, dichiarato in sala prima di ordinare. (Descrizione lunga di esempio.)"
+     },
+     "foto": "../menus/media/713102be7df627bfbb0837b53f72eea633cd3efc6d375273b3d4d0d89277f81e.webp",
+     "prezzo": "65,00",
+     "allergeni": [
+      "4"
+     ],
+     "tag": [
+      "top"
+     ]
+    },
+    {
+     "nome": {
+      "it": "Orata alla griglia (esempio)"
+     },
+     "descrizione": {
+      "it": "Senza foto: prezzo variabile secondo il mercato di esempio, da confermare in sala."
+     },
+     "allergeni": [
+      "4"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": {
+    "it": "Crudi"
+   },
+   "voci": [
+    {
+     "nome": {
+      "it": "Tartare di tonno (esempio)"
+     },
+     "descrizione": {
+      "it": "Tonno tagliato al coltello, avocado, lime e sesamo tostato: nel locale vero qui stanno provenienza dichiarata del pesce e allergeni verificati dal titolare. (Descrizione di esempio.)"
+     },
+     "prezzo": "18,00",
+     "allergeni": [
+      "4",
+      "11"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": {
+    "it": "Primi di mare"
+   },
+   "voci": [
+    {
+     "nome": {
+      "it": "Spaghetti alle vongole (esempio)"
+     },
+     "descrizione": {
+      "it": "Vongole veraci di esempio, aglio, prezzemolo e un filo di olio buono: la pasta finisce di cuocere nel sugo delle vongole, come si deve. Senza foto, deve restare pulita. (Descrizione di esempio.)"
+     },
+     "prezzo": "16,00",
+     "allergeni": [
+      "1",
+      "14"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": {
+    "it": "Bollicine e bianchi al calice"
+   },
+   "voci": [
+    {
+     "nome": {
+      "it": "Ribolla Esempio DOC"
+     },
+     "descrizione": {
+      "it": "Da abbinare ai crudi di questo menù di esempio, se il titolare lo dichiara."
+     },
+     "prezzi": [
+      {
+       "etichetta": {
+        "it": "Calice"
+       },
+       "prezzo": "5,00"
+      },
+      {
+       "etichetta": {
+        "it": "Bottiglia"
+       },
+       "prezzo": "27,00"
+      }
+     ],
+     "allergeni": [
+      "12"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": {
+    "it": "Dolci"
+   },
+   "voci": [
+    {
+     "nome": {
+      "it": "Sorbetto al limone (esempio)"
+     },
+     "prezzo": "6,00"
+    }
+   ]
+  }
+ ],
+ "sottotitolo": {
+  "it": "Cucina di mare, pescato dichiarato (testo di esempio: nel locale vero lo scrive il titolare)."
+ },
+ "tema": "mare",
+ "tipologia": "pesce"
+}
