@@ -100,10 +100,47 @@ export function planIssues(menu, plan, checks) {
 // ma l'inglese mancante non blocca; la traduzione resta una bozza da far approvare.
 export function planWarnings(menu, plan) {
   const rule = PLAN_RULES[plan];
-  if (!rule?.allowedLanguages) return [];
-  const languages = Array.isArray(menu?.lingue) && menu.lingue.length ? menu.lingue : ['it'];
-  const missing = rule.allowedLanguages.filter((lang) => !languages.includes(lang));
-  return missing.length
-    ? [`${rule.label}: il piano include ${rule.allowedLanguages.join(' + ').toUpperCase()}, ma il menu non ha ancora ${missing.join(', ').toUpperCase()}. Prepara la traduzione come bozza e falla approvare prima della pubblicazione reale.`]
-    : [];
+  if (!rule) return [];
+  const warnings = [];
+  if (rule.allowedLanguages) {
+    const languages = Array.isArray(menu?.lingue) && menu.lingue.length ? menu.lingue : ['it'];
+    const missing = rule.allowedLanguages.filter((lang) => !languages.includes(lang));
+    if (missing.length)
+      warnings.push(`${rule.label}: il piano include ${rule.allowedLanguages.join(' + ').toUpperCase()}, ma il menu non ha ancora ${missing.join(', ').toUpperCase()}. Prepara la traduzione come bozza e falla approvare prima della pubblicazione reale.`);
+  }
+  const long = longStandardDescriptions(menu, plan);
+  if (long.length) {
+    const names = long.slice(0, 3).map((entry) => `«${entry.name.slice(0, 60)}» (${entry.chars} caratteri)`).join(', ');
+    warnings.push(`${rule.label}: ${long.length} descrizioni oltre circa ${STANDARD_DESCRIPTION_CHARS.targetMax} caratteri (${names}${long.length > 3 ? ', …' : ''}). Proponi una versione corta di circa ${STANDARD_DESCRIPTION_CHARS.targetMin}-${STANDARD_DESCRIPTION_CHARS.targetMax} caratteri usando solo i fatti già nella descrizione sorgente, segnala il taglio e falla approvare: niente allergeni o prezzi inventati, niente troncamento silenzioso. Se il locale vuole il testo lungo, è materiale Premium.`);
+  }
+  return warnings;
 }
+// Regola editoriale Standard (Riccardo, 2026-12-30: «le descrizioni sono
+// troppo lunghe»): descrizione di voce circa 70-110 caratteri, massimo circa
+// due righe sul telefono: ingrediente principale + dettaglio vero + chiusura,
+// niente riempitivo. Allergeni e prezzi non si inventano mai in descrizione.
+// Se la descrizione sorgente e lunga, Jarvis propone una versione corta
+// ancorata ai soli fatti gia scritti e segnala il taglio: il testo sorgente
+// resta invariato finche la versione corta non e approvata (niente
+// troncamento silenzioso nel renderer). Le descrizioni lunghe restano
+// materiale Premium: per il Premium nessun avviso.
+export const STANDARD_DESCRIPTION_CHARS = Object.freeze({ targetMin: 70, targetMax: 110 });
+
+const descriptionText = (value) => (typeof value === 'string' ? value : value?.it || '');
+
+/** Voci Standard/Annuale con descrizione oltre il tetto editoriale. Pura: non muta il menu. */
+export function longStandardDescriptions(menu, plan) {
+  if (plan !== 'standard' && plan !== 'annuale') return [];
+  const found = [];
+  for (const [sectionIndex, section] of (menu?.sezioni || []).entries()) {
+    for (const [itemIndex, item] of (section?.voci || []).entries()) {
+      const text = descriptionText(item?.descrizione).trim();
+      if (text.length > STANDARD_DESCRIPTION_CHARS.targetMax) {
+        found.push({ path: `sezioni.${sectionIndex}.voci.${itemIndex}.descrizione`,
+          name: descriptionText(item?.nome), chars: text.length, max: STANDARD_DESCRIPTION_CHARS.targetMax });
+      }
+    }
+  }
+  return found;
+}
+

@@ -16,7 +16,7 @@
  "sezioni": [
   {
    "descrizione": {
-    "it": "Per iniziare, come una volta (testo di esempio)."
+    "it": "Per iniziare, come una volta, in mezzo alla tavola (testo di esempio)."
    },
    "nome": {
     "it": "Antipasti"
@@ -24,7 +24,7 @@
    "voci": [
     {
      "descrizione": {
-      "it": "Lo portiamo in mezzo alla tavola, come si faceva la domenica: salumi e formaggi di esempio, da dividere senza fretta."
+      "it": "Salumi e formaggi di esempio in mezzo alla tavola, da dividere senza fretta."
      },
      "foto": "../menus/media/713102be7df627bfbb0837b53f72eea633cd3efc6d375273b3d4d0d89277f81e.webp",
      "nome": {
@@ -40,7 +40,7 @@
       "7"
      ],
      "descrizione": {
-      "it": "Fatto in casa al momento, con polenta morbida: voce senza foto, deve restare pulita e compatta."
+      "it": "Fatto in casa al momento, croccante fuori e morbido dentro, con polenta morbida."
      },
      "nome": {
       "it": "Frico con polenta (esempio)"
@@ -60,7 +60,7 @@
       "3"
      ],
      "descrizione": {
-      "it": "La pasta la tiriamo al mattino, come si faceva la domenica in famiglia: sfoglia sottile, ragù cotto piano per ore con carne macinata grossa, un po' di latte alla fine e parmigiano grattugiato al momento. È il piatto che profuma tutta la sala e che i clienti di esempio ordinano da sempre, anche d'estate, senza fretta e con il pane per fare la scarpetta. (Descrizione lunga di esempio.)"
+      "it": "Sfoglia tirata al mattino, ragù cotto piano per ore, parmigiano grattugiato al momento."
      },
      "foto": "../menus/media/591d46fb2fa997f2dcb7868cbce7f8561bf02a4f09f140420fe5c09efbfb858e.webp",
      "nome": {
@@ -75,7 +75,7 @@
     },
     {
      "descrizione": {
-      "it": "Senza foto e senza tag."
+      "it": "Zuppa del giorno di esempio: chiedi in sala cosa bolle oggi in pentola."
      },
      "nome": {
       "it": "Zuppa del giorno (esempio)"
@@ -86,7 +86,7 @@
   },
   {
    "descrizione": {
-    "it": "Vini della zona scelti da noi (esempio): l'abbinamento lo dichiara il locale, voce per voce."
+    "it": "Vini della zona scelti da noi: abbinamenti dichiarati dal locale (esempio)."
    },
    "nome": {
     "it": "Vini della casa"
@@ -97,7 +97,7 @@
       "12"
      ],
      "descrizione": {
-      "it": "Rosso di esempio, morbido e da tavola: lo versiamo al calice per chi vuole un bicchiere solo e in bottiglia per la tavolata intera. Nel locale vero qui il titolare scrive cantina, annata e perché lo ha scelto per la sua cucina. (Descrizione lunga di esempio.)"
+      "it": "Rosso morbido e da tavola, al calice o in bottiglia per la tavolata intera."
      },
      "nome": {
       "it": "Rosso della casa (esempio)"
@@ -130,7 +130,7 @@
       "12"
      ],
      "descrizione": {
-      "it": "Da abbinare al tagliere di questo menù di esempio."
+      "it": "Bianco fresco e diretto, da abbinare al tagliere di questo menù di esempio."
      },
      "nome": {
       "it": "Bianco della casa (esempio)"

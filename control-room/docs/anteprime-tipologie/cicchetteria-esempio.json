@@ -16,7 +16,7 @@
  "sezioni": [
   {
    "descrizione": {
-    "it": "Calice e bottiglia in colonne allineate, con intestazione presa dalle etichette nei dati."
+    "it": "Calice e bottiglia in colonne allineate, etichette prese dai dati (esempio)."
    },
    "nome": {
     "it": "Vini bianchi"
@@ -27,7 +27,7 @@
       "12"
      ],
      "descrizione": {
-      "it": "Bianco di esempio, secco e sapido, con profumo di mandorla e fiori bianchi: al calice per l'aperitivo al banco, in bottiglia per accompagnare i cicchetti della settimana. Nel locale vero qui stanno cantina, territorio, annata e temperatura di servizio dichiarati dal titolare, non inventati. (Descrizione lunga di esempio.)"
+      "it": "Secco e sapido, mandorla e fiori bianchi: calice all'aperitivo, bottiglia coi cicchetti."
      },
      "foto": "../menus/media/8c5a3d3a94b04317448912a7025c80f17c435d6143ef72dec27cc6480c8052da.webp",
      "nome": {
@@ -73,7 +73,7 @@
       "12"
      ],
      "descrizione": {
-      "it": "Senza foto: le due colonne prezzo restano allineate con le altre voci."
+      "it": "Ribolla di esempio da banco, al calice o in bottiglia con i cicchetti."
      },
      "nome": {
       "it": "Ribolla Esempio DOC"
@@ -135,7 +135,7 @@
   },
   {
    "descrizione": {
-    "it": "Sezione cicchetti con tono distinto dai vini (testo di esempio)."
+    "it": "Cicchetti della settimana di esempio, da banco con il loro calice dichiarato."
    },
    "nome": {
     "it": "Cicchetti della settimana"
@@ -143,7 +143,7 @@
    "voci": [
     {
      "descrizione": {
-      "it": "Cicchetto di esempio con foto segnaposto: nel locale vero qui il titolare scrive cosa c'è sopra, da dove viene e con quale calice lo consiglia al banco, senza che Jarvis inventi abbinamenti. (Descrizione lunga di esempio.)"
+      "it": "Cicchetto di esempio al banco: il titolare dichiara cosa c'è sopra e il calice."
      },
      "foto": "../menus/media/2b78f41641738196563f56848bdffaf383984d03a7a7d5101d6a0f0ab31888ac.jpg",
      "nome": {

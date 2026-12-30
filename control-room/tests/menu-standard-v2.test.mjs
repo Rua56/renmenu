@@ -13,7 +13,10 @@ const root = new URL('../../', import.meta.url);
 const renderer = readFileSync(new URL('menu/index.html', root), 'utf8');
 const fixture = (nome) => JSON.parse(readFileSync(new URL(`control-room/docs/anteprime-tipologie/${nome}-esempio.json`, root), 'utf8'));
 const voci = (menu) => menu.sezioni.flatMap((s) => s.voci || []);
-const descLunga = (menu) => voci(menu).some((v) => (v.descrizione?.it || '').length >= 200);
+// v4 (Riccardo 2026-12-30, «le descrizioni sono troppo lunghe»): la fixture
+// non deve piu provare il layout con descrizioni lunghe, ma con descrizioni
+// corte Standard circa 70-110 caratteri. Asserzione aggiornata per questo.
+const descCorta = (menu) => voci(menu).some((v) => { const d = (v.descrizione?.it || '').length; return d >= 70 && d <= 110; });
 
 test('descrizioni a piena larghezza sotto foto/nome/prezzo, niente colonna verticale', () => {
   assert.match(renderer, /\.voce--foto \{ grid-template-areas: 'foto riga' 'desc desc' 'firma firma' 'meta meta'/);
@@ -70,7 +73,7 @@ test('tipo pesce esiste già nei sei tipi #300 e si riconosce in modo prudente',
   assert.equal(debole.daConfermare, true);
 });
 
-test('fixture anteprime: quattro tipi, descrizioni lunghe, dati firma dichiarati', () => {
+test('fixture anteprime: quattro tipi, descrizioni corte Standard, dati firma dichiarati', () => {
   const trattoria = fixture('trattoria');
   const pizzeria = fixture('pizzeria');
   const cicchetteria = fixture('cicchetteria');
@@ -79,7 +82,7 @@ test('fixture anteprime: quattro tipi, descrizioni lunghe, dati firma dichiarati
   assert.equal(pizzeria.tipologia, 'pizzeria');
   assert.equal(cicchetteria.tipologia, 'cicchetteria-enoteca');
   assert.equal(pesce.tipologia, 'pesce');
-  for (const menu of [trattoria, pizzeria, cicchetteria, pesce]) assert.ok(descLunga(menu), `${menu.id}: serve una descrizione lunga realistica`);
+  for (const menu of [trattoria, pizzeria, cicchetteria, pesce]) assert.ok(descCorta(menu), `${menu.id}: serve una descrizione corta Standard realistica`);
   // Firma trattoria e cicchetteria dai dati scheda; nomi abbinati veri in carta.
   assert.ok(voci(trattoria).some((v) => v.scheda?.territorio?.it && v.scheda?.abbinamenti?.it));
   const nomiCic = voci(cicchetteria).map((v) => v.nome.it);
@@ -91,7 +94,7 @@ test('fixture anteprime: quattro tipi, descrizioni lunghe, dati firma dichiarati
   assert.ok(pizzeria.sezioni.some((s) => /impasto/i.test(s.nome.it)));
   // Pesce: pescato in avviso e prezzo al kg dichiarato nella descrizione.
   assert.match(pesce.avviso.it, /Pescato del giorno/);
-  assert.ok(voci(pesce).some((v) => /prezzo al kg secondo il pescato/i.test(v.descrizione?.it || '')));
+  assert.ok(voci(pesce).some((v) => /prezzo al kg/i.test(v.descrizione?.it || ''))); // v4: frase accorciata, fatto conservato
 });
 
 test('retrocompatibilità: bakaro senza tipologia, 177 voci, testo invariato', () => {
