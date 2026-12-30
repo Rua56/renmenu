@@ -15,39 +15,44 @@
  },
  "sezioni": [
   {
-   "nome": {
-    "it": "Pescato di oggi"
-   },
    "descrizione": {
     "it": "Quello che è arrivato stamattina al banco di esempio: nel locale vero questa sezione la aggiorna il titolare, con la data, e il prezzo variabile si dichiara senza inventare numeri."
    },
+   "nome": {
+    "it": "Pescato di oggi"
+   },
    "voci": [
     {
-     "nome": {
-      "it": "Branzino intero (esempio)"
-     },
+     "allergeni": [
+      "4"
+     ],
      "descrizione": {
       "it": "Cotto al forno con patate, olive e pomodorini, oppure alla griglia con olio e limone: lo pesiamo davanti a voi e lo serviamo sfilettato al tavolo. Prezzo al kg secondo il pescato del giorno, dichiarato in sala prima di ordinare. (Descrizione lunga di esempio.)"
      },
      "foto": "../menus/media/713102be7df627bfbb0837b53f72eea633cd3efc6d375273b3d4d0d89277f81e.webp",
+     "nome": {
+      "it": "Branzino intero (esempio)"
+     },
      "prezzo": "65,00",
-     "allergeni": [
-      "4"
-     ],
+     "scheda": {
+      "territorio": {
+       "it": "Banco di esempio"
+      }
+     },
      "tag": [
       "top"
      ]
     },
     {
-     "nome": {
-      "it": "Orata alla griglia (esempio)"
-     },
-     "descrizione": {
-      "it": "Senza foto: prezzo variabile secondo il mercato di esempio, da confermare in sala."
-     },
      "allergeni": [
       "4"
-     ]
+     ],
+     "descrizione": {
+      "it": "Alla griglia con olio e limone, senza foto: prezzo variabile secondo il mercato di esempio, da confermare in sala."
+     },
+     "nome": {
+      "it": "Orata alla griglia (esempio)"
+     }
     }
    ]
   },
@@ -57,17 +62,17 @@
    },
    "voci": [
     {
-     "nome": {
-      "it": "Tartare di tonno (esempio)"
-     },
-     "descrizione": {
-      "it": "Tonno tagliato al coltello, avocado, lime e sesamo tostato: nel locale vero qui stanno provenienza dichiarata del pesce e allergeni verificati dal titolare. (Descrizione di esempio.)"
-     },
-     "prezzo": "18,00",
      "allergeni": [
       "4",
       "11"
-     ]
+     ],
+     "descrizione": {
+      "it": "Tonno tagliato al coltello, avocado, lime e sesamo tostato: nel locale vero qui stanno provenienza dichiarata del pesce e allergeni verificati dal titolare. (Descrizione di esempio.)"
+     },
+     "nome": {
+      "it": "Tartare di tonno (esempio)"
+     },
+     "prezzo": "18,00"
     }
    ]
   },
@@ -77,17 +82,17 @@
    },
    "voci": [
     {
-     "nome": {
-      "it": "Spaghetti alle vongole (esempio)"
-     },
-     "descrizione": {
-      "it": "Vongole veraci di esempio, aglio, prezzemolo e un filo di olio buono: la pasta finisce di cuocere nel sugo delle vongole, come si deve. Senza foto, deve restare pulita. (Descrizione di esempio.)"
-     },
-     "prezzo": "16,00",
      "allergeni": [
       "1",
       "14"
-     ]
+     ],
+     "descrizione": {
+      "it": "Vongole veraci di esempio, aglio, prezzemolo e un filo di olio buono: la pasta finisce di cuocere nel sugo delle vongole, come si deve. Senza foto, deve restare pulita. (Descrizione di esempio.)"
+     },
+     "nome": {
+      "it": "Spaghetti alle vongole (esempio)"
+     },
+     "prezzo": "16,00"
     }
    ]
   },
@@ -97,11 +102,14 @@
    },
    "voci": [
     {
-     "nome": {
-      "it": "Ribolla Esempio DOC"
-     },
+     "allergeni": [
+      "12"
+     ],
      "descrizione": {
       "it": "Da abbinare ai crudi di questo menù di esempio, se il titolare lo dichiara."
+     },
+     "nome": {
+      "it": "Ribolla Esempio DOC"
      },
      "prezzi": [
       {
@@ -116,9 +124,6 @@
        },
        "prezzo": "27,00"
       }
-     ],
-     "allergeni": [
-      "12"
      ]
     }
    ]

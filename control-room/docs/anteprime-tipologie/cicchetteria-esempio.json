@@ -48,11 +48,23 @@
       }
      ],
      "scheda": {
+      "abbinamenti": {
+       "it": "Cicchetto di esempio con foto"
+      },
+      "annata": {
+       "it": "2024 (esempio)"
+      },
+      "cantina": {
+       "it": "Cantina Esempio"
+      },
+      "temperatura": {
+       "it": "10–12 °C (esempio)"
+      },
       "territorio": {
        "it": "Collio (esempio)"
       },
-      "abbinamenti": {
-       "it": "Cicchetto di esempio con foto"
+      "vitigno": {
+       "it": "Friulano"
       }
      }
     },
@@ -80,6 +92,14 @@
        "prezzo": "27,00"
       }
      ],
+     "scheda": {
+      "abbinamenti": {
+       "it": "Cicchetto di esempio senza foto"
+      },
+      "territorio": {
+       "it": "Collio (esempio)"
+      }
+     },
      "tag": [
       "top"
      ]
@@ -104,7 +124,12 @@
        },
        "prezzo": "21,00"
       }
-     ]
+     ],
+     "scheda": {
+      "territorio": {
+       "it": "Collio (esempio)"
+      }
+     }
     }
    ]
   },
@@ -135,7 +160,12 @@
      "nome": {
       "it": "Cicchetto di esempio senza foto"
      },
-     "prezzo": "3,00"
+     "prezzo": "3,00",
+     "scheda": {
+      "abbinamenti": {
+       "it": "Ribolla Esempio DOC"
+      }
+     }
     }
    ]
   },

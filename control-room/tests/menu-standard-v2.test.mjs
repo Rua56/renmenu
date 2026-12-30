@@ -39,11 +39,16 @@ test('elemento firma solo da dati presenti, degradazione pulita senza dati', () 
   // Trattoria: territorio/abbinamento solo da scheda.
   assert.match(renderer, /tipologia === 'trattoria'[\s\S]*?schedaTesto\(v, 'territorio'\)[\s\S]*?if \(!territorio && !abbinamento\) return '';/);
   // Cicchetteria: abbina solo con abbinamenti in scheda e nomi veri in carta.
-  assert.match(renderer, /tipologia === 'cicchetteria-enoteca'[\s\S]*?schedaTesto\(v, 'abbinamenti'\)[\s\S]*?if \(!abbinamento\) return '';/);
-  assert.match(renderer, /data-abbina="\$\{target\.id\}"/);
+  // v3: la firma cicchetteria mostra anche l'identità da scheda, quindi
+  // sparisce solo senza abbinamento E senza identità (non indebolito).
+  assert.match(renderer, /tipologia === 'cicchetteria-enoteca'[\s\S]*?schedaTesto\(v, 'abbinamenti'\)[\s\S]*?if \(!abbinamento && !identita\.length\) return '';/);
+  // v3: helper abbinaTarget condiviso, stesso attributo data-abbina.
+  assert.match(renderer, /data-abbina="\$\{tg\.id\}"/);
   // Pesce: badge solo con frase prezzo variabile dichiarata nei dati.
   assert.ok(renderer.includes("prezzo (?:variabile|al kg"));
-  assert.match(renderer, /if \(!m\) return '';/);
+  // v3: cotture/provenienza dichiarate possono comparire senza prezzo
+  // variabile; senza nessuno dei tre dati la firma sparisce.
+  assert.match(renderer, /if \(!m && !cotture\.length && !territorio\) return '';/);
   // Pizzeria: ingredienti a pastiglia solo se elenco «·» breve, altrimenti descrizione normale.
   assert.match(renderer, /tipologia === 'pizzeria'[\s\S]*?parti\.length >= 3/);
   assert.match(renderer, /return `<p class="voce__desc">\$\{esc\(desc\)\}<\/p>`;/);

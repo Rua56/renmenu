@@ -20,30 +20,30 @@
    },
    "voci": [
     {
-     "nome": {
-      "it": "Impasto classico (esempio)"
-     },
      "descrizione": {
       "it": "La base di tutte le pizze di esempio, senza sovrapprezzo."
+     },
+     "nome": {
+      "it": "Impasto classico (esempio)"
      },
      "tag": [
       "top"
      ]
     },
     {
-     "nome": {
-      "it": "Impasto integrale (esempio)"
-     },
      "descrizione": {
       "it": "Sovrapprezzo di esempio: + € 1,50, dichiarato qui dal locale vero."
+     },
+     "nome": {
+      "it": "Impasto integrale (esempio)"
      }
     },
     {
-     "nome": {
-      "it": "Impasto senza glutine (esempio)"
-     },
      "descrizione": {
       "it": "Sovrapprezzo di esempio: + € 2,50. Badge evidente solo dal tag nei dati."
+     },
+     "nome": {
+      "it": "Impasto senza glutine (esempio)"
      },
      "tag": [
       "gf"
@@ -114,6 +114,11 @@
        "prezzo": "17,00"
       }
      ],
+     "scheda": {
+      "abbinamenti": {
+       "it": "Birra bionda (esempio)"
+      }
+     },
      "tag": [
       "spicy"
      ]
@@ -134,6 +139,9 @@
      ]
     },
     {
+     "descrizione": {
+      "it": "Zucchine grigliate · melanzane · peperoni arrostiti · cipolla rossa · mozzarella · basilico"
+     },
      "foto": "../menus/media/ba2fd3c6f3604e9ac5e823c18837f771e0ebfefc233012048a9f153be35fa1cb.jpg",
      "nome": {
       "it": "Verdure grigliate senza glutine (esempio)"
@@ -155,16 +163,16 @@
      "tag": [
       "gf",
       "veg"
-     ],
-     "descrizione": {
-      "it": "Zucchine grigliate · melanzane · peperoni arrostiti · cipolla rossa · mozzarella · basilico"
-     }
+     ]
     }
    ]
   },
   {
+   "descrizione": {
+    "it": "Abbinamento dichiarato dal locale (esempio): con la Diavola, la birra bionda di questo menù."
+   },
    "nome": {
-    "it": "Bibite"
+    "it": "Bibite e birre"
    },
    "voci": [
     {
@@ -172,11 +180,17 @@
       "it": "Acqua (esempio)"
      },
      "prezzo": "2,00"
+    },
+    {
+     "descrizione": {
+      "it": "Birra di esempio alla spina: nel locale vero qui stanno nome e gradazione dichiarati."
+     },
+     "nome": {
+      "it": "Birra bionda (esempio)"
+     },
+     "prezzo": "5,00"
     }
-   ],
-   "descrizione": {
-    "it": "Abbinamenti dichiarati dal locale (esempio): con la Diavola, una bibita fresca di questo menù."
-   }
+   ]
   }
  ],
  "sottotitolo": {
