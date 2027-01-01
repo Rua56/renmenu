@@ -16,7 +16,7 @@
  "sezioni": [
   {
    "descrizione": {
-    "it": "Per iniziare, come una volta (testo di esempio)."
+    "it": "Per iniziare, come una volta, in mezzo alla tavola (testo di esempio)."
    },
    "nome": {
     "it": "Antipasti"
@@ -24,7 +24,7 @@
    "voci": [
     {
      "descrizione": {
-      "it": "Lo portiamo in mezzo alla tavola, come si faceva la domenica: salumi e formaggi di esempio, da dividere senza fretta."
+      "it": "Salumi e formaggi di esempio in mezzo alla tavola, da dividere senza fretta."
      },
      "foto": "../menus/media/713102be7df627bfbb0837b53f72eea633cd3efc6d375273b3d4d0d89277f81e.webp",
      "nome": {
@@ -40,7 +40,7 @@
       "7"
      ],
      "descrizione": {
-      "it": "Voce senza foto: deve restare esattamente come nello Standard attuale."
+      "it": "Fatto in casa al momento, croccante fuori e morbido dentro, con polenta morbida."
      },
      "nome": {
       "it": "Frico con polenta (esempio)"
@@ -60,17 +60,22 @@
       "3"
      ],
      "descrizione": {
-      "it": "La pasta la tiriamo al mattino (esempio di racconto): ragù lento, quello che profuma tutta la sala."
+      "it": "Sfoglia tirata al mattino, ragù cotto piano per ore, parmigiano grattugiato al momento."
      },
      "foto": "../menus/media/591d46fb2fa997f2dcb7868cbce7f8561bf02a4f09f140420fe5c09efbfb858e.webp",
      "nome": {
       "it": "Tagliatelle al ragù (esempio)"
      },
-     "prezzo": "13,00"
+     "prezzo": "13,00",
+     "scheda": {
+      "nota": {
+       "it": "Specialità della casa, dichiarata dal locale (esempio)."
+      }
+     }
     },
     {
      "descrizione": {
-      "it": "Senza foto e senza tag."
+      "it": "Zuppa del giorno di esempio: chiedi in sala cosa bolle oggi in pentola."
      },
      "nome": {
       "it": "Zuppa del giorno (esempio)"
@@ -80,19 +85,22 @@
    ]
   },
   {
+   "descrizione": {
+    "it": "Vini della zona scelti da noi: abbinamenti dichiarati dal locale (esempio)."
+   },
    "nome": {
     "it": "Vini della casa"
    },
-   "descrizione": {
-    "it": "Vini della zona scelti da noi (esempio): l'abbinamento lo dichiara il locale, voce per voce."
-   },
    "voci": [
     {
+     "allergeni": [
+      "12"
+     ],
+     "descrizione": {
+      "it": "Rosso morbido e da tavola, al calice o in bottiglia per la tavolata intera."
+     },
      "nome": {
       "it": "Rosso della casa (esempio)"
-     },
-     "descrizione": {
-      "it": "Da abbinare alle tagliatelle al ragù di questo menù di esempio."
      },
      "prezzi": [
       {
@@ -108,21 +116,26 @@
        "prezzo": "18,00"
       }
      ],
-     "allergeni": [
-      "12"
-     ]
+     "scheda": {
+      "abbinamenti": {
+       "it": "Tagliatelle al ragù (esempio)"
+      },
+      "territorio": {
+       "it": "Collio (esempio)"
+      }
+     }
     },
     {
+     "allergeni": [
+      "12"
+     ],
+     "descrizione": {
+      "it": "Bianco fresco e diretto, da abbinare al tagliere di questo menù di esempio."
+     },
      "nome": {
       "it": "Bianco della casa (esempio)"
      },
-     "descrizione": {
-      "it": "Da abbinare al tagliere di questo menù di esempio."
-     },
-     "prezzo": "16,00",
-     "allergeni": [
-      "12"
-     ]
+     "prezzo": "16,00"
     }
    ]
   },

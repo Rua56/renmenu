@@ -188,6 +188,7 @@
   [data-tipologia='pesce'] .sezione { --tint: color-mix(in oklab, #1d5a7a 10%, var(--color-bg)); }
   [data-tipologia='pesce'] .sezione[data-sez='mare'] { --tint: color-mix(in oklab, #1d5a7a 16%, var(--color-bg)); }
   [data-tipologia='pesce'] .avviso--forte { background: color-mix(in oklab, #1d5a7a 10%, var(--color-surface)); border-left-color: #1d5a7a; }
+  [data-tipologia='pesce'] .avviso--forte { flex-direction: column; gap: 4px; }
   [data-tipologia='pesce'] .avviso--forte b { color: #1d5a7a; }
   [data-theme='dark'][data-tipologia='pesce'] .avviso--forte b { color: var(--m-gold); }
   [data-tipologia='pesce'] .voce__prezzo small { font-weight: 700; opacity: 1; }
@@ -276,6 +277,198 @@
     [data-tipologia='pizzeria'] .voce--foto { grid-template-columns: 88px minmax(0, 1fr); }
     [data-tipologia='pizzeria'] .voce__foto { width: 88px; height: 88px; }
   }
+
+  /* ——— Feedback 2026-12-29: descrizioni compatte orizzontali, correzioni
+     pizzeria/cicchetteria delle anteprime v1, elemento firma per tipologia.
+     La descrizione va a piena larghezza sotto foto/nome/prezzo (mai nella
+     colonna stretta accanto alla foto): niente clamp, nessun testo perso.
+     Senza tipologia e senza foto/scheda nei dati, nessuna regola nuova
+     cambia il testo visibile dei menù esistenti. ——— */
+  .voce--foto { grid-template-areas: 'foto riga' 'desc desc' 'firma firma' 'meta meta'; row-gap: 2px; }
+  .voce__foto { grid-area: foto; }
+  .voce__corpo { grid-area: riga; min-width: 0; }
+  .voce__desc, .voce__ingredienti { grid-area: desc; }
+  .voce__firma { grid-area: firma; }
+  .voce__meta { grid-area: meta; }
+  [data-tipologia] .voce__desc { padding-right: 0; line-height: 1.45; }
+  [data-tipologia='pizzeria'] .sezione[data-sez='pizza'] .voce__desc { line-height: 1.45; }
+  /* Pizzeria (fix v1 nel codice vero): pastiglie formato su riga propria,
+     a capo dentro la scheda, mai espansione oltre lo schermo. */
+  [data-tipologia='pizzeria'] .voce__riga { flex-wrap: wrap; }
+  [data-tipologia='pizzeria'] .voce__prezzo--var { flex: 1 1 100%; justify-content: flex-end; margin-top: 6px; }
+  [data-tipologia='pizzeria'] .voce__var { padding: 2px 8px; font-size: .9em; white-space: nowrap; }
+  /* Cicchetteria (fix v1 nel codice vero): voce vino con foto, prezzo
+     Bottiglia allineato in scheda a 390px. */
+  @media (max-width: 420px) {
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto { grid-template-columns: 44px minmax(0, 1fr); }
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto .voce__foto { width: 44px; height: 44px; }
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto .voce__prezzo--colonne { gap: 10px; }
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto .voce__prezzo--colonne .voce__var { min-width: 58px; }
+    [data-tipologia='cicchetteria-enoteca'] .voce--foto .voce__dots { min-width: 6px; }
+  }
+  /* Elemento firma per tipologia: solo dati veri presenti in scheda/
+     descrizione; senza dati non compare nulla (niente sezioni finte). */
+  .voce__firma { margin-top: 6px; font-size: var(--text-sm); line-height: 1.45; }
+  .voce__firma b { font-weight: 700; }
+  .firma--trattoria { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 6px 10px; border-left: 3px dashed #b9772f; background: color-mix(in oklab, #b9772f 8%, var(--color-surface)); border-radius: 0 8px 8px 0; color: #5a3d1e; }
+  [data-theme='dark'] .firma--trattoria { color: var(--color-text); }
+  .firma--trattoria b { color: #9a5a24; font-family: var(--font-display); font-style: italic; }
+  [data-theme='dark'] .firma--trattoria b { color: var(--m-gold); }
+  /* Pizzeria: ingredienti dichiarati con «·» in evidenza, orizzontali e
+     compatti a piena larghezza (niente pastiglie che allungano la scheda). */
+  .voce__ingredienti { margin-top: 4px; font-size: var(--text-base); line-height: 1.5; font-weight: 500; color: var(--color-text); }
+  .voce__ingredienti .ing-sep { color: #c73e1d; font-weight: 800; padding: 0 2px; }
+  /* Cicchetteria: abbinamento cicchetto-vino dai nomi veri in scheda. */
+  .firma--cicchetteria { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--color-text-muted); }
+  .firma__abbina { font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; padding: 3px 12px; border-radius: var(--radius-full); color: var(--m-accent); background: color-mix(in oklab, var(--m-gold) 16%, var(--color-surface)); border: 1px solid color-mix(in oklab, var(--m-gold) 55%, transparent); }
+  .voce--evidenzia { outline: 2px solid var(--m-gold); outline-offset: 2px; border-radius: var(--radius-md, 12px); }
+  /* Pesce: pescato in evidenza, prezzo variabile dichiarato nei dati,
+     ornamento a onda; nessun numero o data inventati. */
+  [data-tipologia='pesce'] .sezione[data-sez='mare'] .sezione__desc { text-align: left; font-style: normal; font-family: inherit; color: var(--color-text); background: var(--color-surface); border-left: 4px solid #1d5a7a; border-radius: var(--radius-md, 12px); padding: var(--space-3) var(--space-4); max-width: none; }
+  [data-tipologia='pesce'] .sezione__orn i { width: 26px; height: 7px; transform: none; background: none; border-top: 2px solid currentColor; border-radius: 50%; }
+  .firma--pesce { display: inline-flex; justify-self: start; align-items: center; gap: 6px; padding: 2px 12px; font-size: var(--text-xs); line-height: 1.35; border-radius: var(--radius-full); font-weight: 600; color: #1d5a7a; background: color-mix(in oklab, #1d5a7a 10%, var(--color-surface)); border: 1px solid color-mix(in oklab, #1d5a7a 35%, transparent); }
+  [data-theme='dark'] .firma--pesce { color: var(--m-gold); }
+
+  /* ——— Standard v3 (feedback Riccardo 2026-12-30): più elaborato, ogni tipo
+     riconoscibile a colpo d'occhio e nell'uso, non solo palette.
+     Tutto condizionato a data-tipologia e a dati veri presenti: senza
+     tipologia (es. Al Bakaro) nessuna regola qui sotto si applica e il testo
+     visibile resta identico. Storia/foto del locale NON sono campi Standard:
+     restano il salto Premium. Badge/abbinamenti/cotture compaiono solo se
+     dichiarati nei dati (descrizione, scheda, tag, nomi veri in carta). ——— */
+  /* Compattezza: le nuove righe firma/badge si pagano con padding e foto
+     più sobri, descrizioni sempre a piena larghezza (v2) e interlinea 1.42. */
+  [data-tipologia] .voce { padding-top: 6px; padding-bottom: 6px; }
+  [data-tipologia] .voce__desc { line-height: 1.40; margin-top: 1px; }
+  [data-tipologia] .voce__firma { margin-top: 4px; font-size: calc(var(--text-sm) * .96); line-height: 1.38; }
+  [data-tipologia] .voce__meta { margin-top: 2px; }
+  /* Percorso: ritmo del pasto / come si ordina / degustazione, dai nomi veri
+     delle sezioni o dagli abbinamenti dichiarati. Senza dati, non compare. */
+  .percorso { margin-top: var(--space-5); padding: var(--space-4); border-radius: var(--radius-lg);
+    background: var(--color-surface); box-shadow: var(--m-shadow); border: 1px solid var(--color-divider); }
+  .percorso__titolo { font-size: var(--text-xs); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--m-accent); margin-bottom: var(--space-3); }
+  .percorso__passi { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .percorso__passi::-webkit-scrollbar { display: none; }
+  .percorso__passo { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px 6px 8px;
+    border-radius: var(--radius-full); border: 1px solid var(--color-border); background: var(--color-bg);
+    font: inherit; font-size: var(--text-sm); font-weight: 600; color: var(--color-text); cursor: pointer; white-space: nowrap; }
+  .percorso__n { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--m-accent); color: var(--m-ink-on); font-size: 12px; font-weight: 700; flex: none; }
+  [data-theme='dark'] .percorso__n { color: #1a140f; }
+  .percorso__freccia { flex: none; align-self: center; color: var(--color-text-faint); font-size: var(--text-sm); }
+  [data-tipologia='trattoria'] .percorso { background: linear-gradient(160deg, #fdf6e7, #f4e5c8); border: 1px dashed #c8a76a; }
+  [data-theme='dark'][data-tipologia='trattoria'] .percorso { background: var(--color-surface); }
+  [data-tipologia='trattoria'] .percorso__titolo { font-family: var(--font-display); font-style: italic; text-transform: none; letter-spacing: .02em; font-size: var(--text-base); color: #9a5a24; }
+  [data-theme='dark'][data-tipologia='trattoria'] .percorso__titolo { color: var(--m-gold); }
+  [data-tipologia='trattoria'] .percorso__passo { font-family: var(--font-display); font-style: italic; background: rgba(255,252,245,.75); border-color: #d9c39a; }
+  [data-theme='dark'][data-tipologia='trattoria'] .percorso__passo { background: var(--color-bg); }
+  [data-tipologia='trattoria'] .percorso__n { background: #9a5a24; color: #fffaf0; font-family: var(--font-display); font-style: italic; }
+  [data-tipologia='pizzeria'] .percorso { border: 2px solid color-mix(in oklab, #c73e1d 35%, transparent); }
+  [data-tipologia='pizzeria'] .percorso__titolo { color: #c73e1d; }
+  [data-tipologia='pizzeria'] .percorso__passo { font-weight: 800; text-transform: uppercase; letter-spacing: .02em; font-size: calc(var(--text-sm) * .92); }
+  [data-tipologia='pizzeria'] .percorso__n { background: #c73e1d; color: #fff; }
+  [data-tipologia='cicchetteria-enoteca'] .percorso { background: linear-gradient(150deg, color-mix(in oklab, var(--m-accent) 14%, var(--color-surface)), var(--color-surface)); border-color: color-mix(in oklab, var(--m-gold) 55%, transparent); }
+  [data-tipologia='cicchetteria-enoteca'] .percorso__titolo { font-family: var(--font-display); letter-spacing: .2em; }
+  [data-tipologia='cicchetteria-enoteca'] .percorso__passo { font-family: var(--font-display); border-color: color-mix(in oklab, var(--m-gold) 60%, transparent); }
+  [data-tipologia='pesce'] .percorso { border-color: color-mix(in oklab, #1d5a7a 40%, transparent);
+    background: radial-gradient(24px 10px at 12px 100%, color-mix(in oklab, #1d5a7a 16%, transparent) 98%, transparent) 0 100%/36px 12px repeat-x, var(--color-surface); }
+  [data-tipologia='pesce'] .percorso__titolo { color: #1d5a7a; }
+  [data-theme='dark'][data-tipologia='pesce'] .percorso__titolo { color: var(--m-gold); }
+  [data-tipologia='pesce'] .percorso__n { background: #1d5a7a; color: #fff; border-radius: 58% 42% 55% 45% / 48% 55% 45% 52%; }
+  /* Intestazioni sezione con carattere: tappa/passo e conteggio voci veri. */
+  .sezione__tappa { display: block; font-size: var(--text-xs); font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--m-accent); margin-bottom: 2px; }
+  [data-tipologia='trattoria'] .sezione__tappa { font-family: var(--font-display); font-style: italic; text-transform: none; letter-spacing: .04em; font-size: var(--text-sm); color: #9a5a24; }
+  [data-theme='dark'][data-tipologia='trattoria'] .sezione__tappa { color: var(--m-gold); }
+  [data-tipologia='pizzeria'] .sezione__tappa { color: #c73e1d; }
+  [data-tipologia='trattoria'] .sezione[data-sez='primi'] h2, [data-tipologia='trattoria'] .sezione[data-sez='secondi'] h2 { font-size: calc(var(--text-xl) * 1.22); }
+  [data-tipologia='trattoria'] .sezione[data-sez='dolci'] h2 { font-size: var(--text-lg); }
+  [data-tipologia='pizzeria'] .sezione[data-sez='pizza'] h2 { font-size: calc(var(--text-xl) * 1.05); }
+  [data-tipologia='pizzeria'] .sezione__orn i { width: 8px; height: 8px; border-radius: 50% 50% 50% 4px; transform: rotate(45deg); background: #e07a2f; }
+  [data-tipologia='cicchetteria-enoteca'] .sezione[data-sez='vini'] .sezione__head { text-align: left; }
+  [data-tipologia='cicchetteria-enoteca'] .sezione[data-sez='vini'] .sezione__icon { margin-left: 0; }
+  [data-tipologia='cicchetteria-enoteca'] .sezione[data-sez='vini'] .sezione__orn { justify-content: flex-start; }
+  [data-tipologia='cicchetteria-enoteca'] .sezione[data-sez='vini'] h2 { letter-spacing: .06em; text-transform: uppercase; font-size: var(--text-lg); }
+  [data-tipologia='cicchetteria-enoteca'] .sezione__orn i { width: 6px; height: 6px; border-radius: 50%; transform: none;
+    box-shadow: -9px 3px 0 currentColor, 9px 3px 0 currentColor, 0 8px 0 currentColor; }
+  [data-tipologia='pesce'] .voce__nome { font-size: calc(var(--text-base) * .94); }
+  [data-tipologia='pesce'] .voce__desc { font-size: calc(var(--text-sm) * .97); }
+  [data-tipologia='pesce'] .sezione[data-sez='mare'] h2, [data-tipologia='pesce'] .sezione[data-sez='crudi'] h2 { font-size: calc(var(--text-xl) * 1.12); }
+  [data-tipologia='pesce'] .sezione[data-sez='dolci'] h2 { font-size: var(--text-lg); }
+  [data-tipologia] .hero__eyebrow { white-space: nowrap; font-size: calc(var(--text-xs) * .92); letter-spacing: .12em; }
+  /* Chip sezioni con carattere per tipo. */
+  [data-tipologia='trattoria'] .chip { font-family: var(--font-display); font-style: italic; font-size: calc(var(--text-sm) * 1.05); }
+  [data-tipologia='pizzeria'] .chip { font-weight: 800; text-transform: uppercase; letter-spacing: .03em; font-size: calc(var(--text-sm) * .92); }
+  [data-tipologia='cicchetteria-enoteca'] .chip { border-color: color-mix(in oklab, var(--m-gold) 65%, transparent); font-family: var(--font-display); }
+  [data-tipologia='pesce'] .chip { border-bottom: 3px solid color-mix(in oklab, #1d5a7a 45%, transparent); }
+  /* Hero cicchetteria/pesce (trattoria e pizzeria hanno già la loro anima). */
+  [data-tipologia='cicchetteria-enoteca'] .hero { background:
+      repeating-linear-gradient(90deg, rgba(232,194,122,.07) 0 1px, transparent 1px 26px),
+      radial-gradient(120% 90% at 100% 0%, rgba(232,194,122,.22), transparent 55%),
+      linear-gradient(155deg, var(--m-hero-a), var(--m-hero-b)); }
+  [data-tipologia='cicchetteria-enoteca'] .hero h1 { letter-spacing: .02em; }
+  [data-tipologia='cicchetteria-enoteca'] .hero__rule { width: 110px; background: linear-gradient(90deg, var(--m-gold), transparent); box-shadow: 0 4px 0 -2px color-mix(in oklab, var(--m-gold) 55%, transparent); }
+  [data-tipologia='pesce'] .hero { background:
+      radial-gradient(28px 12px at 14px 100%, rgba(255,255,255,.20) 98%, transparent) 0 100%/42px 16px repeat-x,
+      radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.16), transparent 55%),
+      linear-gradient(155deg, #1d5a7a, #0d2c40); }
+  [data-tipologia='pesce'] .hero h1 { font-style: italic; }
+  /* Foto voce: trattamento diverso per tipo (miniatura sobria, scheda Premium). */
+  [data-tipologia='trattoria'] .voce--foto { grid-template-columns: 56px minmax(0, 1fr); }
+  [data-tipologia='trattoria'] .voce__foto { width: 56px; height: 56px; filter: sepia(.18) saturate(.94); }
+  [data-tipologia='pizzeria'] .voce--foto { grid-template-columns: 60px minmax(0, 1fr); }
+  [data-tipologia='pizzeria'] .voce__foto { width: 60px; height: 60px; filter: saturate(1.12); }
+  [data-tipologia='cicchetteria-enoteca'] .voce__foto { background: linear-gradient(170deg, color-mix(in oklab, var(--m-gold) 20%, var(--color-surface)), var(--color-surface-offset));
+    border: 1px solid color-mix(in oklab, var(--m-gold) 55%, transparent); border-radius: 10px; padding: 3px; box-sizing: border-box; }
+  [data-tipologia='pesce'] .voce--foto { grid-template-columns: 48px minmax(0, 1fr); }
+  [data-tipologia='pesce'] .voce__foto { width: 48px; height: 48px; border-radius: 58% 42% 55% 45% / 48% 55% 45% 52%;
+    border: 2px solid color-mix(in oklab, #1d5a7a 55%, #fff); filter: saturate(1.08); }
+  @media (min-width: 720px) {
+    [data-tipologia='trattoria'] .voce--foto { grid-template-columns: 76px minmax(0, 1fr); }
+    [data-tipologia='trattoria'] .voce__foto { width: 76px; height: 76px; }
+    [data-tipologia='pizzeria'] .voce--foto { grid-template-columns: 80px minmax(0, 1fr); }
+    [data-tipologia='pizzeria'] .voce__foto { width: 80px; height: 80px; }
+  }
+  /* Badge solo da dati dichiarati (descrizione/scheda.nota/tag nei dati). */
+  .badge-dichiarato { font-weight: 700; border: 1px solid currentColor; background: var(--color-surface); padding: 1px 9px; }
+  [data-tipologia='trattoria'] .badge-dichiarato { color: #9a5a24; font-family: var(--font-display); font-style: italic; border-style: dashed; }
+  [data-theme='dark'][data-tipologia='trattoria'] .badge-dichiarato { color: var(--m-gold); }
+  [data-tipologia] .tag--spicy { background: #b3261e; color: #fff; font-weight: 700; }
+  [data-tipologia] .tag--veg { background: #2e7d32; color: #fff; font-weight: 700; }
+  /* Trattoria: firma territorio/abbinamento con pulsante verso la voce vera. */
+  .firma--trattoria .firma__abbina { padding: 1px 10px; font-family: var(--font-display); font-style: italic; }
+  /* Pizzeria: impasti a ticket, ingredienti protagonisti, abbina bevanda. */
+  [data-tipologia='pizzeria'] .sezione[data-sez='impasto'] .voci { background: none; box-shadow: none; padding: 0; gap: var(--space-2); display: grid; }
+  [data-tipologia='pizzeria'] .sezione[data-sez='impasto'] .voce { background: var(--color-surface); border: 1.5px dashed color-mix(in oklab, #c73e1d 55%, transparent);
+    border-left: 5px solid #c73e1d; border-radius: var(--radius-md, 12px); padding: 7px 12px; }
+  [data-tipologia='pizzeria'] .sezione[data-sez='impasto'] .voce__nome { font-weight: 800; text-transform: uppercase; letter-spacing: .02em; font-size: calc(var(--text-base) * .94); }
+  .voce__ingredienti .ing-protagonista { font-weight: 800; color: #a8321a; }
+  [data-theme='dark'] .voce__ingredienti .ing-protagonista { color: var(--m-gold); }
+  .firma--pizzeria { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--color-text-muted); }
+  .firma--pizzeria .firma__abbina { color: #a8321a; border-color: color-mix(in oklab, #c73e1d 55%, transparent);
+    background: color-mix(in oklab, #e07a2f 14%, var(--color-surface)); font-weight: 700; }
+  [data-theme='dark'] .firma--pizzeria .firma__abbina { color: var(--m-gold); }
+  /* Cicchetteria: identità del vino da scheda (cantina/vitigno/annata/
+     territorio/temperatura solo se presenti), abbina in entrambe le direzioni. */
+  .firma--cicchetteria { display: block; }
+  .firma--cicchetteria .firma__identita { font-family: var(--font-display); font-style: italic; color: var(--color-text); font-size: calc(var(--text-xs) * 1.04); letter-spacing: .01em; }
+  .firma__abbina { font-size: .94em; padding: 2px 11px; border-radius: 14px; line-height: 1.3; text-align: left; }
+  .firma--cicchetteria .firma__abbina { display: inline-block; margin-left: 6px; vertical-align: middle; }
+  .firma--cicchetteria .firma__identita b { color: var(--m-accent); font-style: normal; font-size: .82em; letter-spacing: .08em; text-transform: uppercase; }
+  /* Pesce: cotture/preparazioni estratte solo dalle descrizioni vere,
+     provenienza dichiarata, badge prezzo variabile (v2) nella stessa riga. */
+  .firma--pesce { display: block; justify-self: stretch; padding: 0; background: none; border: 0; line-height: 1.45; font-size: calc(var(--text-sm) * .92); }
+  .firma--pesce .cottura { display: inline-block; padding: 1px 9px; margin-right: 4px; border-radius: var(--radius-full);
+    font-size: calc(var(--text-xs) * .96); font-weight: 700; letter-spacing: .03em; color: #fff; background: #1d5a7a; }
+  [data-theme='dark'] .firma--pesce .cottura { background: color-mix(in oklab, #1d5a7a 70%, #000); color: #eaf4fa; }
+  .firma--pesce .firma__provenienza { font-size: calc(var(--text-xs) * 1.04); font-weight: 600; color: #1d5a7a; }
+  [data-theme='dark'] .firma--pesce .firma__provenienza { color: var(--m-gold); }
+  .firma--pesce .firma__prezzo-var { font-size: calc(var(--text-xs) * 1.04); font-weight: 700; color: #1d5a7a; }
+  [data-theme='dark'] .firma--pesce .firma__prezzo-var { color: var(--m-gold); }
+  /* Consigliati dalla casa: anima anche per cicchetteria e pesce. */
+  [data-tipologia='cicchetteria-enoteca'] .casa__card { border: 1px solid color-mix(in oklab, var(--m-gold) 65%, transparent); }
+  [data-tipologia='cicchetteria-enoteca'] .casa__card b { font-style: italic; }
+  [data-tipologia='pesce'] .casa__card { background: linear-gradient(155deg, #1d5a7a, #0d2c40); border-radius: 22px 22px 22px 6px; }
+  [data-tipologia='pesce'] .casa__card b { font-style: italic; }
 </style>
 </head>
 <body>
@@ -432,7 +625,7 @@
     if (!tipologia) return '';
     if (s.tipo === 'degustazione') return 'degustazione';
     const n = Object.values(typeof s.nome === 'string' ? { it: s.nome } : s.nome || {}).join(' ').toLowerCase();
-    const rules = [['degustazione', /degustaz|tasting/], ['impasto', /impast|lievitaz|dough/], ['pizza', /pizz|focacc/], ['cicchetti', /cicchett|tartine|stuzzic/], ['vini', /\bvin|wine|bollicin|prosecco|champagne|mescita|calice|bottigli|wein/], ['cocktail', /cocktail|aperitiv|spritz|drink/], ['birre', /birr|beer|spina/], ['mare', /crud|pescato|frutti di mare|ostric|pesce|\bmare\b/]];
+    const rules = [['degustazione', /degustaz|tasting/], ['impasto', /impast|lievitaz|dough/], ['pizza', /pizz|focacc/], ['cicchetti', /cicchett|tartine|stuzzic/], ['vini', /\bvin|wine|bollicin|prosecco|champagne|mescita|calice|bottigli|wein/], ['cocktail', /cocktail|aperitiv|spritz|drink/], ['birre', /birr|beer|spina/], ['crudi', /crud|ostric|tartare/], ['mare', /pescato|frutti di mare|pesce|\bmare\b/], ['antipasti', /antipast|starter|vorspeis/], ['primi', /\bprim|pasta|risott|zupp/], ['secondi', /second|\bcarne|griglia|bistecc/], ['contorni', /contorn|insalat|verdur/], ['dolci', /dolc|dessert|torte|gelat/], ['bevande', /bevand|bibit|bibite|analcol|acqu/]];
     const hit = rules.find(([, rx]) => rx.test(n));
     return hit ? hit[0] : '';
   };
@@ -453,6 +646,118 @@
     const lab = (rx) => esc(t(v.prezzi.find(p => rx.test(t(p.etichetta).toLowerCase())).etichetta));
     return `<div class="voci__colhead" aria-hidden="true"><span>${lab(/calice|glass/)}</span><span>${lab(/bottiglia|bottle/)}</span></div>`;
   };
+
+  // Elemento firma per tipologia (feedback 2026-12-29): solo dati veri già
+  // presenti (scheda.territorio/abbinamenti/nota, descrizione, etichette).
+  // Senza quei dati non compare nulla: niente sezioni vuote o inventate.
+  const schedaTesto = (v, k) => (v.scheda && typeof v.scheda === 'object' ? t(v.scheda[k]) : '');
+  const normNome = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  // Abbina (v3): indice nome voce -> id per ogni tipologia, così trattoria,
+  // pizzeria e cicchetteria collegano solo nomi veri presenti in carta.
+  const voceIdPerNome = new Map();
+  if (tipologia) menu.sezioni.forEach((s, i) => (s.voci || []).forEach((v, vi) => {
+    const n = normNome(t(v.nome));
+    if (n && !voceIdPerNome.has(n)) voceIdPerNome.set(n, `voce-${i}-${vi}`);
+  }));
+  const FIRMA = {
+    territorio: { it: 'Dal territorio', en: 'From the territory', de: 'Aus der Region', fr: 'Du terroir', es: 'Del territorio' },
+    abbinamento: { it: 'Abbinamento', en: 'Pairing', de: 'Passt zu', fr: 'Accord', es: 'Maridaje' },
+    abbina: { it: 'Abbina', en: 'Pair with', de: 'Passt zu', fr: 'Accorder', es: 'Maridar' },
+    provenienza: { it: 'Provenienza', en: 'Declared origin', de: 'Deklarierte Herkunft', fr: 'Origine déclarée', es: 'Origen declarado' }
+  };
+  const firmaLabel = (k) => FIRMA[k][lang] || FIRMA[k].it;
+  // Bersaglio abbina: solo il nome vero di una voce in carta contenuto nel
+  // testo dichiarato in scheda.abbinamenti (il più lungo). Altrimenti null.
+  const abbinaTarget = (v) => {
+    const abbinamento = schedaTesto(v, 'abbinamenti');
+    if (!abbinamento) return null;
+    const testo = normNome(abbinamento);
+    let target = null;
+    for (const [nome, id] of voceIdPerNome) if (nome !== normNome(t(v.nome)) && testo.includes(nome) && (!target || nome.length > target.nome.length)) target = { nome, id };
+    if (!target) return null;
+    const voce = menu.sezioni.flatMap((s) => s.voci || []).find((x) => normNome(t(x.nome)) === target.nome);
+    return voce ? { id: target.id, nome: t(voce.nome) } : null;
+  };
+  const abbinaBtn = (v) => { const tg = abbinaTarget(v); return tg ? `<button type="button" class="firma__abbina" data-abbina="${tg.id}">${firmaLabel('abbina')}: ${esc(tg.nome)}</button>` : ''; };
+  // Badge dichiarati (v3): solo frasi esplicite in descrizione o scheda.nota,
+  // mai dedotti dal nome; piccante/vegetariano non duplicano il tag nei dati.
+  const BADGE = {
+    specialita: { it: 'Specialità della casa', en: 'House speciality', de: 'Hausspezialität', fr: 'Spécialité de la maison', es: 'Especialidad de la casa' },
+    fattoInCasa: { it: 'Fatto in casa', en: 'Homemade', de: 'Hausgemacht', fr: 'Fait maison', es: 'Hecho en casa' },
+    piccante: { it: 'Piccante', en: 'Spicy', de: 'Scharf', fr: 'Piquant', es: 'Picante' },
+    vegetariano: { it: 'Vegetariano', en: 'Vegetarian', de: 'Vegetarisch', fr: 'Végétarien', es: 'Vegetariano' }
+  };
+  function badgeHtml(v) {
+    if (!tipologia) return '';
+    const fonti = [v.descrizione ? t(v.descrizione) : '', schedaTesto(v, 'nota')].join(' ');
+    const out = [];
+    if (/specialit[aà] della casa/i.test(fonti)) out.push(BADGE.specialita);
+    if (/\bfatt[oaie] in casa\b/i.test(fonti)) out.push(BADGE.fattoInCasa);
+    if (/\bpiccante\b/i.test(fonti) && !(v.tag || []).includes('spicy')) out.push(BADGE.piccante);
+    if (/\bvegetarian[oa]\b/i.test(fonti) && !(v.tag || []).includes('veg')) out.push(BADGE.vegetariano);
+    return out.map((b) => `<span class="tag badge-dichiarato">${esc(b[lang] || b.it)}</span>`).join('');
+  }
+  // Pesce (v3): cotture/preparazioni estratte solo da frasi vere della
+  // descrizione dichiarata. Nessuna cottura dedotta dal nome del piatto.
+  const COTTURE = [['Al forno', /\bal forno\b/i], ['Alla griglia', /\balla griglia\b/i], ['Alla brace', /\balla brace\b/i],
+    ['Al vapore', /\bal vapore\b/i], ['In padella', /\bin padella\b/i], ['Al cartoccio', /\bal cartoccio\b/i],
+    ['In umido', /\bin umido\b/i], ['Fritto', /\bfritt[oaie]\b/i], ['Marinato', /\bmarinat[oaie]\b/i],
+    ['Tagliato al coltello', /tagliat[oa] al coltello/i]];
+  const cottureDi = (v) => { const d = v.descrizione ? t(v.descrizione) : ''; return COTTURE.filter(([, rx]) => rx.test(d)).map(([label]) => label); };
+  function firmaHtml(v) {
+    if (tipologia === 'trattoria') {
+      const territorio = schedaTesto(v, 'territorio'), abbinamento = schedaTesto(v, 'abbinamenti');
+      if (!territorio && !abbinamento) return '';
+      const btn = abbinaBtn(v);
+      return `<p class="voce__firma firma--trattoria">${territorio ? `<span><b>${firmaLabel('territorio')}</b> ${esc(territorio)}</span>` : ''}${btn || (abbinamento ? `<span><b>${firmaLabel('abbinamento')}</b> ${esc(abbinamento)}</span>` : '')}</p>`;
+    }
+    if (tipologia === 'pizzeria') {
+      // Abbinamento bevanda solo se dichiarato e con nome vero in carta.
+      const btn = abbinaBtn(v);
+      return btn ? `<p class="voce__firma firma--pizzeria">${btn}</p>` : '';
+    }
+    if (tipologia === 'cicchetteria-enoteca') {
+      const abbinamento = schedaTesto(v, 'abbinamenti');
+      // Identità del vino: solo campi scheda presenti, nell'ordine di carta.
+      // Standard sobrio: al massimo tre dati di identità in riga (la scheda
+      // completa resta Premium); priorità cantina, annata, territorio.
+      const identita = ['cantina', 'annata', 'territorio', 'vitigno', 'temperatura']
+        .map((k) => schedaTesto(v, k)).filter(Boolean).slice(0, 3);
+      if (!abbinamento && !identita.length) return '';
+      const btn = abbinaBtn(v);
+      const extra = abbinamento && !btn ? `<span><b>${firmaLabel('abbinamento')}</b> ${esc(abbinamento)}</span>` : '';
+      const idHtml = identita.length ? `<span class="firma__identita">${identita.map((x) => esc(x)).join(' · ')}</span>` : '';
+      return `<p class="voce__firma firma--cicchetteria">${idHtml}${extra}${btn}</p>`;
+    }
+    if (tipologia === 'pesce') {
+      // Prezzo variabile solo se dichiarato nei dati: si mostra la frase
+      // scritta dal locale, nessun importo o data aggiunti. Cotture solo da
+      // descrizione vera, provenienza solo da scheda.territorio dichiarato.
+      const fonti = [v.unita || '', schedaTesto(v, 'nota'), t(v.descrizione), ...(v.prezzi || []).map((p) => t(p.etichetta))].join(' · ');
+      const m = fonti.match(/prezzo (?:variabile|al kg|al chilo|all'etto|a peso|al mercato)[^.,;·]*|prezzo secondo[^.,;·]*|secondo (?:il )?pescato[^.,;·]*|al kg|al chilo|all'etto|a peso/i);
+      const cotture = cottureDi(v), territorio = schedaTesto(v, 'territorio');
+      if (!m && !cotture.length && !territorio) return '';
+      const frase = m ? m[0].trim().replace(/^./, (c) => c.toUpperCase()) : '';
+      const parti = [cotture.map((c) => `<span class="cottura">${esc(c)}</span>`).join(''),
+        frase ? `<span class="firma__prezzo-var">${esc(frase)}</span>` : '',
+        territorio ? `<span class="firma__provenienza"><b>${firmaLabel('provenienza')}:</b> ${esc(territorio)}</span>` : ''].filter(Boolean);
+      return `<p class="voce__firma firma--pesce">${parti.join(' · ')}</p>`;
+    }
+    return '';
+  }
+  // Pizzeria: descrizione come elenco ingredienti separati da «·» (solo se
+  // è davvero un elenco breve); altrimenti descrizione normale a piena larghezza.
+  function descHtml(v) {
+    const desc = v.descrizione && t(v.descrizione) ? t(v.descrizione) : '';
+    if (!desc) return '';
+    if (tipologia === 'pizzeria') {
+      const parti = desc.split('·').map((x) => x.trim()).filter(Boolean);
+      if (parti.length >= 3 && parti.every((x) => x.length <= 42) && !/[.!?]/.test(desc)) {
+        return `<p class="voce__ingredienti">${parti.map((x, i) => i < 2 ? `<strong class="ing-protagonista">${esc(x)}</strong>` : esc(x)).join(' <span class="ing-sep" aria-hidden="true">·</span> ')}</p>`;
+      }
+    }
+    return `<p class="voce__desc">${esc(desc)}</p>`;
+  }
 
   document.querySelector('[data-powered]').textContent = S().powered + ' ';
 
@@ -484,21 +789,57 @@
       ${menu.orari && t(menu.orari) ? `<span class="hero__orari">${ICON_UI.clock}${esc(t(menu.orari))}</span>` : ''}
       ${actions ? `<div class="hero__actions">${actions}</div>` : ''}
     </section>
-    ${menu.avviso && t(menu.avviso) ? `<div class="avviso${avvisoForte() ? ' avviso--forte' : ''}"><b>${esc(avvisoLabel())}</b><span>${esc(t(menu.avviso)).replace(/^Oggi:\s*|^Today:\s*/i, '')}</span></div>` : ''}
+    ${menu.avviso && t(menu.avviso) ? `<div class="avviso${avvisoForte() ? ' avviso--forte' : ''}"><b>${esc(avvisoLabel())}</b><span>${esc(t(menu.avviso)).replace(/^Oggi:\s*|^Today:\s*/i, '').replace(/^Pescato del giorno\s*:\s*/i, '')}</span></div>` : ''}
       <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="${S().cerca}" value="${esc(query)}" autocomplete="off" aria-label="${S().cerca}"></div>`;
+    // Percorso (v3): ritmo/ordine/degustazione dai dati veri. Trattoria: le
+    // sezioni nell'ordine del locale. Pizzeria: solo se c'è la sezione
+    // impasto. Pesce: solo se c'è una sezione di mare/pescato. Cicchetteria:
+    // coppie di abbinamenti dichiarati con nomi veri, almeno due.
+    const PERCORSO = {
+      trattoria: { it: 'Il ritmo del pasto', en: 'The rhythm of the meal' },
+      pizzeria: { it: "Come si ordina: prima l'impasto", en: 'How to order: dough first' },
+      pesce: { it: 'Dal banco alla tavola', en: 'From counter to table' },
+      'cicchetteria-enoteca': { it: 'Percorso di degustazione', en: 'Tasting route' }
+    };
+    const percorsoHtml = () => {
+      if (!tipologia || q || !PERCORSO[tipologia]) return '';
+      const titolo = PERCORSO[tipologia][lang] || PERCORSO[tipologia].it;
+      let passi = [];
+      if (tipologia === 'cicchetteria-enoteca') {
+        const viste = new Set();
+        menu.sezioni.forEach((s, i) => (s.voci || []).forEach((v, vi) => {
+          const tg = abbinaTarget(v);
+          if (!tg) return;
+          const chiave = [normNome(t(v.nome)), normNome(tg.nome)].sort().join('|');
+          if (viste.has(chiave)) return;
+          viste.add(chiave);
+          passi.push({ label: `${t(v.nome)} → ${tg.nome}`, vai: `voce-${i}-${vi}` });
+        }));
+        if (passi.length < 2) return '';
+      } else {
+        if (menu.sezioni.length < 3) return '';
+        if (tipologia === 'pizzeria' && !menu.sezioni.some((s) => sezTipo(s) === 'impasto')) return '';
+        if (tipologia === 'pesce' && !menu.sezioni.some((s) => ['mare', 'crudi'].includes(sezTipo(s)))) return '';
+        passi = menu.sezioni.map((s, i) => ({ label: t(s.nome), sez: i }));
+      }
+      return `<nav class="percorso" aria-label="${esc(titolo)}"><p class="percorso__titolo">${esc(titolo)}</p><div class="percorso__passi">${passi.map((p, i) => `${i ? '<span class="percorso__freccia" aria-hidden="true">→</span>' : ''}<button type="button" class="percorso__passo"${p.sez != null ? ` data-percorso="${p.sez}"` : ` data-vai="${p.vai}"`}><span class="percorso__n">${i + 1}</span>${esc(p.label)}</button>`).join('')}</div></nav>`;
+    };
+    html += percorsoHtml();
+
     // «Consigliati dalla casa»: le voci che il locale ha segnato come consigliate (tag «top»), in cima.
     const picks = q ? [] : menu.sezioni.flatMap((s, i) => (s.voci || []).filter(v => (v.tag || []).includes('top')).map(v => ({ v, i }))).slice(0, 8);
     if (picks.length) html += `<section class="casa"><h2 class="casa__title"><span>★</span>${S().casa}</h2><div class="casa__row">${picks.map(({ v, i }) => { const pr = v.prezzo ? `€ ${esc(v.prezzo)}` : (v.prezzi || []).find(p => p && p.prezzo) ? `€ ${esc(v.prezzi.find(p => p && p.prezzo).prezzo)}` : ''; return `<a class="casa__card" href="#${slug(null, i)}" data-sez="${i}"><b>${esc(t(v.nome))}</b>${v.descrizione && t(v.descrizione) ? `<small>${esc(t(v.descrizione))}</small>` : ''}${pr ? `<em>${pr}</em>` : ''}</a>`; }).join('')}</div></section>`;
 
     let total = 0;
     menu.sezioni.forEach((s, i) => {
-      const voci = (s.voci || []).filter(v => !q || (t(v.nome) + ' ' + t(v.descrizione)).toLowerCase().includes(q));
+      const voci = (s.voci || []).map((v, vi) => ({ v, vi })).filter(({ v }) => !q || (t(v.nome) + ' ' + t(v.descrizione)).toLowerCase().includes(q));
       if (!voci.length) return;
       total += voci.length;
       const count = `${voci.length} ${voci.length === 1 ? S().piatto : S().piatti}`;
-      html += `<section class="sezione${revealed ? '' : ' reveal'}" id="${slug(s, i)}" data-tono="${i % 4}"${sezTipo(s) ? ` data-sez="${sezTipo(s)}"` : ''}><div class="sezione__head"><span class="sezione__icon">${iconFor(s)}</span><h2>${esc(t(s.nome))}</h2><span class="sezione__orn" aria-hidden="true"><i></i></span>${s.descrizione && t(s.descrizione) ? `<span class="sezione__desc">${esc(t(s.descrizione))}</span>` : s.tipo === 'degustazione' ? '' : `<span class="sezione__count">${count}</span>`}</div>${s.tipo === 'degustazione' && s.prezzo ? `<div class="degu__prezzo">€ ${esc(s.prezzo)} <small>${esc(t(s.unita) || S().persona)}</small></div>` : ''}<div class="voci${s.tipo === 'degustazione' ? ' voci--degu' : ''}">${colonneHeader(voci)}`;
-      html += voci.map(v => {
-        const tags = (v.tag || []).filter(k => k !== 'top').map(k => R.tags[k] ? `<span class="tag${tipologia === 'pizzeria' && k === 'gf' ? ' tag--gf' : ''}">${R.tags[k].icon} ${esc(R.tags[k][lang] || R.tags[k].it)}</span>` : '').join('');
+      const tappa = tipologia === 'trattoria' ? `Tappa ${String(i + 1).padStart(2, '0')} · ${count}` : tipologia === 'pizzeria' ? `Passo ${String(i + 1).padStart(2, '0')} · ${count}` : '';
+      html += `<section class="sezione${revealed ? '' : ' reveal'}" id="${slug(s, i)}" data-tono="${i % 4}"${sezTipo(s) ? ` data-sez="${sezTipo(s)}"` : ''}><div class="sezione__head"><span class="sezione__icon">${iconFor(s)}</span>${tappa ? `<span class="sezione__tappa">${esc(tappa)}</span>` : ''}<h2>${esc(t(s.nome))}</h2><span class="sezione__orn" aria-hidden="true"><i></i></span>${s.descrizione && t(s.descrizione) ? `<span class="sezione__desc">${esc(t(s.descrizione))}</span>` : s.tipo === 'degustazione' ? '' : `<span class="sezione__count">${count}</span>`}</div>${s.tipo === 'degustazione' && s.prezzo ? `<div class="degu__prezzo">€ ${esc(s.prezzo)} <small>${esc(t(s.unita) || S().persona)}</small></div>` : ''}<div class="voci${s.tipo === 'degustazione' ? ' voci--degu' : ''}">${colonneHeader(voci.map(({ v }) => v))}`;
+      html += voci.map(({ v, vi }) => {
+        const tags = (v.tag || []).filter(k => k !== 'top').map(k => R.tags[k] ? `<span class="tag${tipologia === 'pizzeria' && k === 'gf' ? ' tag--gf' : ''}${tipologia && k === 'spicy' ? ' tag--spicy' : ''}${tipologia && k === 'veg' ? ' tag--veg' : ''}">${R.tags[k].icon} ${esc(R.tags[k][lang] || R.tags[k].it)}</span>` : '').join('') + badgeHtml(v);
         // Allergeni come numeretti accanto al nome (la legenda è in fondo, nelle informazioni).
         const all = '';
         const sup = (v.allergeni || []).length ? `<sup title="${S().allergeni}: ${esc(v.allergeni.join(', '))}">${esc(v.allergeni.join(' · '))}</sup>` : '';
@@ -508,11 +849,15 @@
         const prezzo = varianti.length ? varianti.map(p => `<span class="voce__var"><small>${esc(t(p.etichetta))}</small> € ${esc(p.prezzo)}</span>`).join('') : v.prezzo ? `€ ${esc(v.prezzo)}` : '';
         // Calice/bottiglia in colonne allineate solo in cicchetteria-enoteca e solo con quelle etichette nei dati.
         const colonne = tipologia === 'cicchetteria-enoteca' && varianti.length > 1 && varianti.every(p => /calice|bottiglia|glass|bottle/i.test(t(p.etichetta)));
-        const corpo = `<div class="voce__riga"><div class="voce__nome">${star}${esc(t(v.nome))}${sup}</div><span class="voce__dots" aria-hidden="true"></span>${prezzo ? `<div class="voce__prezzo${varianti.length ? ' voce__prezzo--var' : ''}${colonne ? ' voce__prezzo--colonne' : ''}">${prezzo}${v.unita ? `<small>${esc(v.unita)}</small>` : ''}</div>` : ''}</div>${v.descrizione && t(v.descrizione) ? `<p class="voce__desc">${esc(t(v.descrizione))}</p>` : ''}${(tags || all) ? `<div class="voce__meta">${tags}${all}</div>` : ''}`;
+        const riga = `<div class="voce__riga"><div class="voce__nome">${star}${esc(t(v.nome))}${sup}</div><span class="voce__dots" aria-hidden="true"></span>${prezzo ? `<div class="voce__prezzo${varianti.length ? ' voce__prezzo--var' : ''}${colonne ? ' voce__prezzo--colonne' : ''}">${prezzo}${v.unita ? `<small>${esc(v.unita)}</small>` : ''}</div>` : ''}</div>`;
+        // Descrizione a piena larghezza sotto nome/prezzo (e sotto la foto):
+        // mai nella colonna stretta accanto alla miniatura.
+        const corpo = `${descHtml(v)}${firmaHtml(v)}${(tags || all) ? `<div class="voce__meta">${tags}${all}</div>` : ''}`;
+        const idVoce = tipologia ? ` id="voce-${i}-${vi}"` : '';
         // Miniatura sobria se la foto c'e' ed e' valida; altrimenti la voce resta esattamente com'era.
         const foto = fotoSrc(v.foto);
-        if (!foto) return `<article class="voce${(v.tag || []).includes('top') ? ' voce--top' : ''}">${corpo}</article>`;
-        return `<article class="voce voce--foto${(v.tag || []).includes('top') ? ' voce--top' : ''}"><img class="voce__foto" src="${esc(foto)}" alt="${esc(t(v.nome))}" width="56" height="56" loading="lazy" decoding="async" fetchpriority="low"><div class="voce__corpo">${corpo}</div></article>`;
+        if (!foto) return `<article class="voce${(v.tag || []).includes('top') ? ' voce--top' : ''}"${idVoce}>${riga}${corpo}</article>`;
+        return `<article class="voce voce--foto${(v.tag || []).includes('top') ? ' voce--top' : ''}"${idVoce}><img class="voce__foto" src="${esc(foto)}" alt="${esc(t(v.nome))}" width="56" height="56" loading="lazy" decoding="async" fetchpriority="low"><div class="voce__corpo">${riga}</div>${corpo}</article>`;
       }).join('');
       html += `</div></section>`;
     });
@@ -535,6 +880,16 @@
 
     document.getElementById('app').innerHTML = html;
     document.querySelectorAll('.casa__card').forEach(c => c.addEventListener('click', e => { e.preventDefault(); const el = document.getElementById('sez-' + c.dataset.sez); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 128, behavior: 'smooth' }); }));
+    document.querySelectorAll('[data-percorso]').forEach(b => b.addEventListener('click', () => {
+      const el = document.getElementById('sez-' + b.dataset.percorso);
+      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 128, behavior: 'smooth' });
+    }));
+    document.querySelectorAll('[data-abbina], [data-vai]').forEach(b => b.addEventListener('click', () => {
+      const vai = () => { const el = document.getElementById(b.dataset.abbina || b.dataset.vai); if (!el) return false;
+        window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 140, behavior: 'smooth' });
+        el.classList.add('voce--evidenzia'); setTimeout(() => el.classList.remove('voce--evidenzia'), 1800); return true; };
+      if (!vai()) { render(''); requestAnimationFrame(vai); } // voce nascosta dalla ricerca: si mostra tutto e si va lì
+    }));
     const qEl = document.getElementById('q');
     qEl.addEventListener('input', () => { const pos = qEl.selectionStart; render(qEl.value); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); });
     observe();
